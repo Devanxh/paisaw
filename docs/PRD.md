@@ -156,7 +156,7 @@ Splitwise, and everyone agrees with the final numbers.
 | Part     | Choice                        | Why                                                                       |
 | -------- | ----------------------------- | ------------------------------------------------------------------------- |
 | App      | Next.js, TypeScript, Tailwind | One codebase and one deploy, with its own API routes                      |
-| Login    | Clerk with Google             | Same as Cost Keeper                                                       |
+| Login    | Better Auth with Google       | Free with no user limit, needs no domain, logins stay in our own database |
 | Database | Postgres on Neon's free plan  | An expense and its shares save together or not at all; free plan has 1 GB |
 | Hosting  | Vercel free plan, Singapore   | Neon has no Mumbai region; app and database must sit side by side         |
 | Offline  | IndexedDB, a service worker   | Screens open from the device, not the server                              |
@@ -183,7 +183,8 @@ has. The server applies the changes in order, then returns only the groups that 
 `users` · `groups` (currency, simplify, invite code, version) · `members` (name, linked user if joined) ·
 `expenses` (amount, category, date, split method, revision, deleted time; a payment is an expense of kind
 "payment") · `expense_shares` (per person: paid, owed, what was typed) ·
-`expense_events` (comments and edits) · `applied_ops`
+`expense_events` (comments and edits) · `applied_ops` · `sessions`, `accounts` and
+`verifications` for the login
 
 ### Access
 
@@ -194,15 +195,16 @@ the old link.
 
 - **iPhone:** browsers there can't sync in the background, so changes go when the app is next opened.
   Safari may clear data of sites unused for a while, so friends should add it to the home screen.
-- **Clerk:** production mode needs a domain you own and your own Google login keys. Development mode works
-  without them and is meant for testing.
+- **Google login:** it works on addresses registered with Google, so not on Vercel's preview links. Google
+  shows the site's address instead of the app's name until it has checked the brand.
+- **Logins last 90 days** from the last use. Changes made offline after that wait until the next login.
 - **Neon:** the free database sleeps after 5 minutes unused, so the first sync takes slightly longer. The
   screen doesn't wait for it.
 
 ## 7. Done when
 
 Checked on 28 December 2026 in a real browser with two people, a production build and a Postgres server.
-The login was a stand-in, so that two test people could sign in without real Google accounts.
+Google's side of the login was a stand-in, so that test people could sign in without real accounts.
 
 - [x] Two people with separate accounts share a group and see the same balances.
 - [x] All six split methods and several payers save, reopen and edit correctly.
@@ -214,5 +216,7 @@ The login was a stand-in, so that two test people could sign in without real Goo
       and in shadow: 8 of 8 totals and 30 of 32 prices right, the other 2 left empty.
 - [ ] Bill scanning works on real bills from real phones.
 - [x] Someone outside a group can't read or change it.
-- [ ] Google login through Clerk works, on a computer and on a phone.
+- [x] Signing in, invite links on the way through a login, an expired login, and a second person on the same
+      browser all behave, with a stand-in for Google.
+- [ ] Signing in with real Google accounts works, on a computer and on a phone.
 - [ ] It is comfortable to use on real phones, in light and dark, installed to the home screen.

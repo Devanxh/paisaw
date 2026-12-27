@@ -116,11 +116,13 @@ type AvatarProps = { member: Pick<Member, 'name' | 'imageUrl'>; className?: stri
 export function Avatar({ member, className = 'size-9 text-sm' }: AvatarProps) {
   if (member.imageUrl) {
     return (
-      // Small pictures from Clerk's own CDN, which gain nothing from Next's image service.
+      // Small pictures from Google, which gain nothing from Next's image service. Google
+      // refuses some of them when it is told which site is asking.
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={member.imageUrl}
         alt=""
+        referrerPolicy="no-referrer"
         className={`shrink-0 rounded-full object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 ${className}`}
       />
     );

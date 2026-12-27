@@ -19,12 +19,75 @@ import type { Change, ExpenseEvent, Item, Repeat, Spent, SplitMethod } from '../
 const money = (name: string) => bigint(name, { mode: 'number' });
 const time = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
 
-/** The ID is Clerk's user ID. */
+/** Better Auth reads and writes these four itself, and expects these columns. */
+const moment = (name: string) => timestamp(name, { withTimezone: true });
+const madeAndChanged = {
+  createdAt: moment('created_at').notNull().defaultNow(),
+  updatedAt: moment('updated_at').notNull().defaultNow(),
+};
+const userId = () =>
+  text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' });
+
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+  emailVerified: boolean('email_verified').notNull().default(false),
   imageUrl: text('image_url'),
+  ...madeAndChanged,
 });
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    token: text('token').notNull().unique(),
+    userId: userId(),
+    expiresAt: moment('expires_at').notNull(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    ...madeAndChanged,
+  },
+  (table) => [index('sessions_user').on(table.userId)],
+);
+
+/** Which Google account belongs to whom. */
+export const accounts = pgTable(
+  'accounts',
+  {
+    id: text('id').primaryKey(),
+    providerId: text('provider_id').notNull(),
+    accountId: text('account_id').notNull(),
+    userId: userId(),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: moment('access_token_expires_at'),
+    refreshTokenExpiresAt: moment('refresh_token_expires_at'),
+    scope: text('scope'),
+    password: text('password'),
+    ...madeAndChanged,
+  },
+  (table) => [
+    index('accounts_user').on(table.userId),
+    uniqueIndex('accounts_provider').on(table.providerId, table.accountId),
+  ],
+);
+
+/** Logins that have left for Google and are not back yet. */
+export const verifications = pgTable(
+  'verifications',
+  {
+    id: text('id').primaryKey(),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: moment('expires_at').notNull(),
+    ...madeAndChanged,
+  },
+  (table) => [index('verifications_identifier').on(table.identifier)],
+);
 
 export const groups = pgTable('groups', {
   id: uuid('id').primaryKey(),

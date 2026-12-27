@@ -5,7 +5,7 @@ import { USER_KEY } from '@/lib/brand';
 import type { Op, OpInput, SyncResponse } from '@/lib/ops';
 import { RuleError } from '@/lib/split';
 import type { Group, User } from '@/lib/types';
-import { callApi, canCallServer } from './api';
+import { ApiError, callApi } from './api';
 import { databaseName, type LocalDb, openLocal, type Pending, readLocal } from './local-db';
 
 /**
@@ -18,13 +18,17 @@ type State = {
   groups: Group[] | null;
   pending: Pending[];
   syncError: string | null;
+  /** The server has confirmed who this is, so changes can be sent. */
+  signedIn: boolean;
 };
 
-const EMPTY: State = { user: null, groups: null, pending: [], syncError: null };
+const EMPTY: State = { user: null, groups: null, pending: [], syncError: null, signedIn: false };
 const MAX_OPS_PER_SYNC = 100;
 
 let state = EMPTY;
 let local: LocalDb | null = null;
+/** Whose data `local` is. Known before their name is. */
+let openId: string | null = null;
 const listeners = new Set<() => void>();
 const otherTabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('paisaw');
 
@@ -91,15 +95,23 @@ export function openStore(userId?: string): Promise<void> {
 async function open(userId?: string): Promise<void> {
   const saved = readSavedUser();
   const id = userId ?? saved?.id;
-  if (!id || state.user?.id === id) return;
+  if (!id || openId === id) return;
   local?.close();
   local = await openLocal(id);
+  openId = id;
   if (saved?.id === id) {
     setState({ ...EMPTY, user: saved });
     await refresh();
   } else {
     setState(EMPTY);
   }
+}
+
+/** Called once the login is confirmed. */
+export async function connect(userId: string): Promise<void> {
+  await openStore(userId);
+  setState({ signedIn: true });
+  await sync();
 }
 
 /**
@@ -156,7 +168,8 @@ export function sync(): Promise<void> {
 
 async function syncOnce(): Promise<void> {
   const db = local;
-  if (!db || !canCallServer() || !navigator.onLine) return;
+  const userId = openId;
+  if (!db || !userId || !state.signedIn || !navigator.onLine) return;
   const { groups, pending } = await readLocal(db);
   const waiting = pending.filter((item) => !item.error);
   const sending = waiting.slice(0, MAX_OPS_PER_SYNC);
@@ -164,10 +177,13 @@ async function syncOnce(): Promise<void> {
   let reply: SyncResponse;
   try {
     reply = await callApi<SyncResponse>('/api/sync', {
+      userId,
       ops: sending.map((item) => item.op),
       known: Object.fromEntries(groups.map((group) => [group.id, group.version])),
     });
   } catch (error) {
+    // The login has run out. The app checks it again and asks for a new one.
+    if (error instanceof ApiError && error.status === 401) setState({ signedIn: false });
     setState({ syncError: error instanceof Error ? error.message : 'Could not sync.' });
     return;
   }
@@ -205,9 +221,10 @@ async function syncOnce(): Promise<void> {
 
 /** Forgets everything on this device, for signing out. */
 export async function eraseLocal(): Promise<void> {
-  const id = state.user?.id;
+  const id = openId;
   local?.close();
   local = null;
+  openId = null;
   localStorage.removeItem(USER_KEY);
   if (id) await deleteDB(databaseName(id));
   setState(EMPTY);

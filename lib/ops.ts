@@ -85,6 +85,8 @@ export type OpOf<Type extends Op['type']> = Extract<Op, { type: Type }>;
 export type OpInput = { [Type in Op['type']]: Omit<OpOf<Type>, 'id' | 'at'> }[Op['type']];
 
 export const syncRequestSchema = z.object({
+  /** Whose changes these are, in case someone else has signed in on this browser since. */
+  userId: z.string(),
   ops: z.array(z.unknown()).max(100),
   /** The version of each group the browser already has. */
   known: z.record(z.string(), z.int()),

@@ -59,7 +59,9 @@ const dinner = (expenseId: string, change: Partial<OpOf<'expense.save'>> = {}) =
 
 beforeEach(async () => {
   await db.execute(sql`truncate users, groups, members, expenses, expense_shares, applied_ops cascade`);
-  await db.insert(users).values([asha, ravi, stranger]);
+  await db
+    .insert(users)
+    .values([asha, ravi, stranger].map((user) => ({ ...user, email: `${user.id}@example.com` })));
   const errors = await send(
     asha,
     op({ type: 'group.create', groupId, name: 'Goa', icon: '🏖️', currency: 'INR', memberId: ashaId }),
