@@ -1,0 +1,57 @@
+/**
+ * The whole app is one static page and the URL says what to show: ?g=<group>&tab=<tab>&sheet=<sheet>.
+ * Moving around never calls the server, which keeps it instant and lets it work offline.
+ */
+type Params = Record<string, string | null>;
+
+let sheetsOpened = 0;
+
+function urlWith(params: Params): string {
+  const search = new URLSearchParams(window.location.search);
+  for (const [key, value] of Object.entries(params)) {
+    if (value === null) search.delete(key);
+    else search.set(key, value);
+  }
+  const query = search.toString();
+  return query ? `/?${query}` : '/';
+}
+
+export function goHome(): void {
+  window.history.pushState(null, '', '/');
+}
+
+/** For a group just made: takes the place of the form, so going back doesn't reopen it. */
+export function showNewGroup(id: string): void {
+  sheetsOpened = 0;
+  window.history.replaceState(null, '', `/?g=${id}`);
+}
+
+export function openGroup(id: string): void {
+  window.history.pushState(null, '', `/?g=${id}`);
+  window.scrollTo(0, 0);
+}
+
+export function setTab(tab: string): void {
+  window.history.replaceState(null, '', urlWith({ tab }));
+}
+
+/** Opening a sheet adds a step to the history, so the phone's back button closes it. */
+export function openSheet(sheet: string): void {
+  const url = urlWith({ sheet });
+  if (new URLSearchParams(window.location.search).has('sheet')) {
+    window.history.replaceState(null, '', url);
+    return;
+  }
+  sheetsOpened += 1;
+  window.history.pushState(null, '', url);
+}
+
+export function closeSheet(): void {
+  if (!new URLSearchParams(window.location.search).has('sheet')) return;
+  if (sheetsOpened > 0) {
+    sheetsOpened -= 1;
+    window.history.back();
+  } else {
+    window.history.replaceState(null, '', urlWith({ sheet: null }));
+  }
+}

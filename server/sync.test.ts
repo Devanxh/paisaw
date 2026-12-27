@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict';
+import { after, beforeEach, test } from 'node:test';
+import { sql } from 'drizzle-orm';
+import { openLocalDb } from '../db/local.ts';
+import { users } from '../db/schema.ts';
+import { netBalances } from '../lib/balances.ts';
+import type { OpInput } from '../lib/ops.ts';
+import type { Group, User } from '../lib/types.ts';
+import { acceptInvite, readInvite } from './invites.ts';
+import { sync } from './sync.ts';
+
+const asha: User = { id: 'user_asha', name: 'Asha', imageUrl: null };
+const ravi: User = { id: 'user_ravi', name: 'Ravi', imageUrl: null };
+const stranger: User = { id: 'user_stranger', name: 'Stranger', imageUrl: null };
+
+const groupId = crypto.randomUUID();
+const ashaId = crypto.randomUUID();
+const raviId = crypto.randomUUID();
+const db = await openLocalDb();
+after(() => db.$client.close());
+
+const op = (input: OpInput) => ({ ...input, id: crypto.randomUUID(), at: new Date().toISOString() });
+
+async function send(user: User, ...ops: unknown[]): Promise<(string | null)[]> {
+  const { results } = await sync(db, user, { ops, known: {} });
+  return results.map((result) => result.error);
+}
+
+async function read(user: User): Promise<Group> {
+  const { changed } = await sync(db, user, { ops: [], known: {} });
+  assert.ok(changed[0]);
+  return changed[0];
+}
+
+const dinner = (expenseId: string, change: Partial<Extract<OpInput, { type: 'expense.save' }>> = {}) =>
+  op({
+    type: 'expense.save',
+    groupId,
+    expenseId,
+    baseRev: 0,
+    kind: 'expense',
+    description: 'Dinner',
+    amount: 1001,
+    category: 'eating-out',
+    date: '2026-12-28',
+    note: '',
+    method: 'equal',
+    payers: [{ memberId: ashaId, value: 1001 }],
+    entries: [
+      { memberId: ashaId, value: 1 },
+      { memberId: raviId, value: 1 },
+    ],
+    ...change,
+  });
+
+beforeEach(async () => {
+  await db.execute(sql`truncate users, groups, members, expenses, expense_shares, applied_ops cascade`);
+  await db.insert(users).values([asha, ravi, stranger]);
+  const errors = await send(
+    asha,
+    op({ type: 'group.create', groupId, name: 'Goa', icon: '🏖️', currency: 'INR', memberId: ashaId }),
+    op({ type: 'member.add', groupId, memberId: raviId, name: 'Ravi', userId: null }),
+  );
+  assert.deepEqual(errors, [null, null]);
+});
+
+async function raviJoins(): Promise<void> {
+  const { inviteCode } = await read(asha);
+  assert.ok(inviteCode);
+  await acceptInvite(db, ravi, inviteCode, raviId);
+}
+
+test('two people see the same expense and balances', async () => {
+  await raviJoins();
+  assert.deepEqual(await send(asha, dinner(crypto.randomUUID())), [null]);
+  for (const user of [asha, ravi]) {
+    const group = await read(user);
+    assert.equal(group.expenses.length, 1);
+    assert.equal(netBalances(group).get(ashaId), 500);
+    assert.equal(netBalances(group).get(raviId), -500);
+  }
+});
+
+test('sending the same change twice saves it once', async () => {
+  const change = dinner(crypto.randomUUID());
+  assert.deepEqual(await send(asha, change, change), [null, null]);
+  assert.deepEqual(await send(asha, change), [null]);
+  const group = await read(asha);
+  assert.equal(group.expenses.length, 1);
+  assert.equal(group.expenses[0]?.rev, 1);
+});
+
+test('an edit made against an old copy does not overwrite a newer one', async () => {
+  await raviJoins();
+  const id = crypto.randomUUID();
+  await send(asha, dinner(id));
+  assert.deepEqual(await send(ravi, dinner(id, { baseRev: 1, description: 'Ravi’s edit' })), [null]);
+  const [error] = await send(asha, dinner(id, { baseRev: 1, description: 'Asha’s edit' }));
+  assert.match(error ?? '', /Ravi changed this expense first/);
+  assert.equal((await read(asha)).expenses[0]?.description, 'Ravi’s edit');
+});
+
+test('one refused change does not block the ones after it', async () => {
+  const bad = dinner(crypto.randomUUID(), { payers: [{ memberId: ashaId, value: 5 }] });
+  const errors = await send(asha, bad, { id: 'x', type: 'nonsense' }, dinner(crypto.randomUUID()));
+  assert.match(errors[0] ?? '', /must add up/);
+  assert.match(errors[1] ?? '', /could not be read/);
+  assert.equal(errors[2], null);
+  assert.equal((await read(asha)).expenses.length, 1);
+});
+
+test('someone outside the group can neither read nor change it', async () => {
+  const id = crypto.randomUUID();
+  await send(asha, dinner(id));
+  const seen = await sync(db, stranger, { ops: [], known: { [groupId]: 0 } });
+  assert.deepEqual([seen.groupIds, seen.changed], [[], []]);
+  const attempts = [
+    dinner(crypto.randomUUID()),
+    op({ type: 'expense.delete', groupId, expenseId: id, baseRev: 1 }),
+    op({ type: 'member.add', groupId, memberId: crypto.randomUUID(), name: 'Me', userId: stranger.id }),
+    op({ type: 'group.delete', groupId }),
+  ];
+  for (const error of await send(stranger, ...attempts)) assert.match(error ?? '', /no longer in this group/);
+});
+
+test('an expense in another group can’t be changed through your own group', async () => {
+  const id = crypto.randomUUID();
+  await send(asha, dinner(id));
+  const own = crypto.randomUUID();
+  const me = crypto.randomUUID();
+  const errors = await send(
+    stranger,
+    op({ type: 'group.create', groupId: own, name: 'Mine', icon: '🏠', currency: 'INR', memberId: me }),
+    op({ type: 'expense.delete', groupId: own, expenseId: id, baseRev: 1 }),
+    dinner(id, {
+      groupId: own,
+      payers: [{ memberId: me, value: 1001 }],
+      entries: [{ memberId: me, value: 1 }],
+    }),
+    op({ type: 'member.add', groupId: own, memberId: crypto.randomUUID(), name: 'Asha', userId: asha.id }),
+  );
+  assert.equal(errors[0], null);
+  assert.ok(errors.slice(1).every((error) => error !== null));
+  const [expense] = (await read(asha)).expenses;
+  assert.equal(expense?.deleted, false);
+  assert.equal(expense?.rev, 1);
+});
+
+test('only groups that changed are sent back', async () => {
+  const { version } = await read(asha);
+  const same = await sync(db, asha, { ops: [], known: { [groupId]: version } });
+  assert.deepEqual([same.groupIds, same.changed], [[groupId], []]);
+  await send(asha, dinner(crypto.randomUUID()));
+  const later = await sync(db, asha, { ops: [], known: { [groupId]: version } });
+  assert.equal(later.changed.length, 1);
+});
+
+test('a person with a balance can’t be removed until they settle', async () => {
+  await raviJoins();
+  await send(asha, dinner(crypto.randomUUID()));
+  const remove = () => op({ type: 'member.remove', groupId, memberId: raviId });
+  assert.match((await send(asha, remove()))[0] ?? '', /Settle/);
+  const payment = dinner(crypto.randomUUID(), {
+    kind: 'payment',
+    description: 'Payment',
+    amount: 500,
+    method: 'exact',
+    payers: [{ memberId: raviId, value: 500 }],
+    entries: [{ memberId: ashaId, value: 500 }],
+  });
+  assert.deepEqual(await send(ravi, payment), [null]);
+  assert.deepEqual(await send(asha, remove()), [null]);
+  assert.deepEqual((await sync(db, ravi, { ops: [], known: {} })).groupIds, []);
+});
+
+test('deleting an expense changes the balance, and restoring brings it back', async () => {
+  const expenseId = crypto.randomUUID();
+  await send(asha, dinner(expenseId), op({ type: 'expense.delete', groupId, expenseId, baseRev: 1 }));
+  assert.equal(netBalances(await read(asha)).get(ashaId), 0);
+  await send(asha, op({ type: 'expense.restore', groupId, expenseId, baseRev: 2 }));
+  assert.equal(netBalances(await read(asha)).get(ashaId), 500);
+});
+
+test('invites: one name, one person, and a reset link stops the old one', async () => {
+  const { inviteCode } = await read(asha);
+  assert.ok(inviteCode);
+  assert.deepEqual((await readInvite(db, ravi, inviteCode)).unclaimed, [{ id: raviId, name: 'Ravi' }]);
+  await acceptInvite(db, ravi, inviteCode, raviId);
+  await acceptInvite(db, ravi, inviteCode, null);
+  assert.equal((await read(ravi)).members.length, 2);
+  await assert.rejects(acceptInvite(db, stranger, inviteCode, raviId), /already joined/);
+  await send(asha, op({ type: 'group.resetInvite', groupId }));
+  await assert.rejects(readInvite(db, stranger, inviteCode), /no longer works/);
+});
+
+test('only the owner can delete a group', async () => {
+  await raviJoins();
+  assert.match((await send(ravi, op({ type: 'group.delete', groupId })))[0] ?? '', /Only the person/);
+  assert.deepEqual(await send(asha, op({ type: 'group.delete', groupId })), [null]);
+  assert.deepEqual((await sync(db, ravi, { ops: [], known: {} })).groupIds, []);
+});

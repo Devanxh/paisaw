@@ -10,6 +10,7 @@
     "typescript/no-non-null-assertion": "error",
     "import/no-unassigned-import": "off",
     "jsx-a11y/prefer-tag-over-role": "off",
+    "unicorn/require-post-message-target-origin": "off",
     "no-await-in-loop": "off"
   },
   "ignorePatterns": [".next", "next-env.d.ts"]

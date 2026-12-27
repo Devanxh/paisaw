@@ -1,0 +1,194 @@
+import { deleteDB } from 'idb';
+import { useSyncExternalStore } from 'react';
+import { applyOp } from '@/lib/apply';
+import type { Op, OpInput, SyncResponse } from '@/lib/ops';
+import { RuleError } from '@/lib/split';
+import type { Group, User } from '@/lib/types';
+import { callApi, canCallServer } from './api';
+import { databaseName, type LocalDb, openLocal, type Pending, readLocal } from './local-db';
+
+/**
+ * What the screens show is always the last copy from the server with the waiting changes applied on
+ * top. Both parts are kept in IndexedDB, so they survive a reload with no internet.
+ */
+type State = {
+  user: User | null;
+  /** Null until the first copy has arrived. */
+  groups: Group[] | null;
+  pending: Pending[];
+  syncError: string | null;
+};
+
+const USER_KEY = 'evenly-user';
+const EMPTY: State = { user: null, groups: null, pending: [], syncError: null };
+const MAX_OPS_PER_SYNC = 100;
+
+let state = EMPTY;
+let local: LocalDb | null = null;
+const listeners = new Set<() => void>();
+const otherTabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('evenly');
+
+function setState(update: Partial<State>): void {
+  state = { ...state, ...update };
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function useStore(): State {
+  return useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => EMPTY,
+  );
+}
+
+function withPending(saved: Group[], pending: Pending[], user: User): Group[] {
+  const groups = new Map(saved.map((group) => [group.id, group]));
+  for (const { op, error } of pending) {
+    if (error) continue;
+    try {
+      const next = applyOp(groups.get(op.groupId) ?? null, op, user, op.at);
+      if (next) groups.set(op.groupId, next);
+      else groups.delete(op.groupId);
+    } catch (problem) {
+      // The group changed underneath this one. The server will refuse it and say why.
+      if (!(problem instanceof RuleError)) throw problem;
+    }
+  }
+  return [...groups.values()];
+}
+
+async function refresh(): Promise<void> {
+  const { user } = state;
+  if (!local || !user) return;
+  const { groups, pending } = await readLocal(local);
+  setState({ groups: withPending(groups, pending, user), pending });
+}
+
+function readSavedUser(): User | null {
+  try {
+    return JSON.parse(localStorage.getItem(USER_KEY) ?? 'null') as User | null;
+  } catch {
+    return null;
+  }
+}
+
+/** Shows what this device already has. With no userId, uses whoever was signed in last. */
+export async function openStore(userId?: string): Promise<void> {
+  const saved = readSavedUser();
+  const id = userId ?? saved?.id;
+  if (!id || state.user?.id === id) return;
+  local?.close();
+  local = await openLocal(id);
+  if (saved?.id === id) {
+    setState({ ...EMPTY, user: saved });
+    await refresh();
+  } else {
+    setState(EMPTY);
+  }
+}
+
+/** Makes a change. It shows at once and is sent when possible. Throws RuleError if it isn't allowed. */
+export async function change(input: OpInput): Promise<void> {
+  if (!local || !state.user) throw new RuleError('Your groups are still loading.');
+  const op = { ...input, id: crypto.randomUUID(), at: new Date().toISOString() } as Op;
+  const group = state.groups?.find((item) => item.id === op.groupId) ?? null;
+  applyOp(group, op, state.user, op.at);
+  await local.add('pending', { op, error: null });
+  await refresh();
+  otherTabs?.postMessage('changed');
+  void sync();
+}
+
+/** Removes a change the server refused. */
+export async function discard(seq: number): Promise<void> {
+  await local?.delete('pending', seq);
+  await refresh();
+  otherTabs?.postMessage('changed');
+}
+
+let running: Promise<void> | null = null;
+let again = false;
+
+/** Sends waiting changes and fetches what is new. Calls made while one is running share the next run. */
+export function sync(): Promise<void> {
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
+    do {
+      again = false;
+      // Only one tab sends at a time.
+      await navigator.locks.request('evenly-sync', syncOnce);
+    } while (again);
+  })().finally(() => {
+    running = null;
+  });
+  return running;
+}
+
+async function syncOnce(): Promise<void> {
+  const db = local;
+  if (!db || !canCallServer() || !navigator.onLine) return;
+  const { groups, pending } = await readLocal(db);
+  const waiting = pending.filter((item) => !item.error);
+  const sending = waiting.slice(0, MAX_OPS_PER_SYNC);
+
+  let reply: SyncResponse;
+  try {
+    reply = await callApi<SyncResponse>('/api/sync', {
+      ops: sending.map((item) => item.op),
+      known: Object.fromEntries(groups.map((group) => [group.id, group.version])),
+    });
+  } catch (error) {
+    setState({ syncError: error instanceof Error ? error.message : 'Could not sync.' });
+    return;
+  }
+  // Someone else signed in while this was on its way.
+  if (db !== local) return;
+
+  const tx = db.transaction(['groups', 'pending'], 'readwrite');
+  const errors = new Map(reply.results.map((result) => [result.id, result.error]));
+  const keep = new Set(reply.groupIds);
+  await Promise.all([
+    ...sending.map(({ seq, op }) => {
+      const error = errors.get(op.id);
+      if (error === undefined) return undefined;
+      return error
+        ? tx.objectStore('pending').put({ op, error }, seq)
+        : tx.objectStore('pending').delete(seq);
+    }),
+    ...groups
+      .filter((group) => !keep.has(group.id))
+      .map((group) => tx.objectStore('groups').delete(group.id)),
+    ...reply.changed.map((group) => tx.objectStore('groups').put(group)),
+    tx.done,
+  ]);
+
+  localStorage.setItem(USER_KEY, JSON.stringify(reply.user));
+  const nothingNew = state.groups && sending.length === 0 && reply.changed.length === 0;
+  const nothingGone = groups.every((group) => keep.has(group.id));
+  setState({ user: reply.user, syncError: null });
+  if (!nothingNew || !nothingGone) {
+    await refresh();
+    otherTabs?.postMessage('changed');
+  }
+  if (waiting.length > sending.length) again = true;
+}
+
+/** Forgets everything on this device, for signing out. */
+export async function eraseLocal(): Promise<void> {
+  const id = state.user?.id;
+  local?.close();
+  local = null;
+  localStorage.removeItem(USER_KEY);
+  if (id) await deleteDB(databaseName(id));
+  setState(EMPTY);
+}
+
+otherTabs?.addEventListener('message', () => void refresh());
