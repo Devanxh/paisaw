@@ -3,39 +3,44 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { openGroup, openSheet } from '@/client/navigate';
-import { netBalances } from '@/lib/balances';
-import { activeMembers, findMe } from '@/lib/people';
+import { byLastUsed, friendBalances, latestExpenses, myBalance } from '@/lib/overview';
+import { activeMembers } from '@/lib/people';
 import type { Group, User } from '@/lib/types';
 import { AccountMenu } from './AccountMenu';
-import { balanceColor, Button, Card, Empty, GroupIcon, Logo, Money } from './ui';
+import { AddButton, FloatingAddButton } from './AddButton';
+import { ExpenseRow } from './ExpenseRow';
+import { Avatar, GroupTile } from './icons';
+import { Overall } from './Overall';
+import { balanceColor, Button, Card, Empty, Logo, Money, SectionTitle } from './ui';
 
-const lastUsed = (group: Group) =>
-  group.expenses.reduce((latest, expense) => (expense.updatedAt > latest ? expense.updatedAt : latest), '');
+const RECENT = 5;
 
 export function Home({ groups, user, signedIn }: { groups: Group[]; user: User; signedIn: boolean }) {
-  const { rows, totals } = useMemo(() => {
-    const list = groups
-      .toSorted((a, b) => lastUsed(b).localeCompare(lastUsed(a)) || a.name.localeCompare(b.name))
-      .map((group) => ({ group, balance: netBalances(group).get(findMe(group, user.id)?.id ?? '') ?? 0 }));
-    const sums = new Map<string, number>();
-    for (const { group, balance } of list) {
-      sums.set(group.currency, (sums.get(group.currency) ?? 0) + balance);
-    }
-    return { rows: list, totals: [...sums].filter(([, amount]) => amount !== 0) };
-  }, [groups, user.id]);
+  const rows = useMemo(
+    () => byLastUsed(groups).map((group) => ({ group, balance: myBalance(group, user.id) })),
+    [groups, user.id],
+  );
+  const friends = useMemo(() => friendBalances(groups, user.id), [groups, user.id]);
+  const recent = useMemo(() => latestExpenses(groups, RECENT), [groups]);
 
   return (
-    <main className="mx-auto max-w-2xl px-4 pb-24">
-      <header className="flex items-center justify-between py-4">
-        <h1 className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
-          <Logo className="size-8" /> Evenly
+    <main className="mx-auto max-w-2xl px-4 pb-32 lg:max-w-5xl lg:px-8 lg:pb-12">
+      <header className="flex min-h-16 items-center justify-between lg:min-h-24">
+        <h1 className="flex items-center gap-2.5 text-lg font-semibold tracking-tight lg:text-2xl">
+          <Logo className="size-8 lg:hidden" />
+          <span className="lg:hidden">Evenly</span>
+          <span className="hidden lg:inline">Overview</span>
         </h1>
-        <AccountMenu user={user} signedIn={signedIn} />
+        <div className="lg:hidden">
+          <AccountMenu user={user} signedIn={signedIn} />
+        </div>
+        {rows.length > 0 && <AddButton className="max-lg:hidden" />}
       </header>
 
       {rows.length === 0 ? (
         <Card className="mt-2">
           <Empty
+            icon={<Logo className="size-14" />}
             title="Start with a group"
             text="Make one for a trip, a flat or a night out, then add the people you split with."
             action={
@@ -47,61 +52,103 @@ export function Home({ groups, user, signedIn }: { groups: Group[]; user: User; 
         </Card>
       ) : (
         <>
-          <Card className="px-5 py-6">
-            {totals.length === 0 && (
-              <p className="text-2xl font-semibold tracking-tight">You’re all settled up</p>
-            )}
-            {totals.map(([currency, amount]) => (
-              <div key={currency} className="not-first:mt-4">
-                <p className="text-quiet">{amount > 0 ? 'Overall, you are owed' : 'Overall, you owe'}</p>
-                <Money
-                  amount={Math.abs(amount)}
-                  currency={currency}
-                  className={`text-4xl font-semibold tracking-tight ${balanceColor(amount)}`}
-                />
-              </div>
-            ))}
-          </Card>
-
-          <div className="mt-8 mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Groups</h2>
-            <Button onClick={() => openSheet('new-group')}>
-              <Plus className="size-4" aria-hidden /> New group
-            </Button>
-          </div>
-          <Card className="divide-y divide-line overflow-hidden">
-            {rows.map(({ group, balance }) => (
-              <button
-                key={group.id}
-                type="button"
-                onClick={() => openGroup(group.id)}
-                className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-sunken/60"
+          <Overall balances={rows} />
+          <div className="mt-8 grid gap-8 lg:grid-cols-2">
+            <section className="min-w-0">
+              <SectionTitle
+                action={
+                  <Button look="quiet" size="small" onClick={() => openSheet('new-group')}>
+                    <Plus className="size-4" aria-hidden /> New group
+                  </Button>
+                }
               >
-                <GroupIcon icon={group.icon} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{group.name}</span>
-                  <span className="block truncate text-sm text-quiet">
-                    {activeMembers(group)
-                      .map((member) => (member.userId === user.id ? 'You' : member.name))
-                      .join(', ')}
-                  </span>
-                </span>
-                <span className={`text-right ${balanceColor(balance)}`}>
-                  {balance === 0 ? (
-                    <span className="text-sm">settled up</span>
-                  ) : (
-                    <>
-                      <span className="block text-xs">{balance > 0 ? 'you are owed' : 'you owe'}</span>
-                      <Money amount={Math.abs(balance)} currency={group.currency} className="font-semibold" />
-                    </>
-                  )}
-                </span>
-                <ChevronRight className="size-4 shrink-0 text-quiet" aria-hidden />
-              </button>
-            ))}
-          </Card>
+                Groups
+              </SectionTitle>
+              <Card className="divide-y divide-line overflow-hidden">
+                {rows.map(({ group, balance }) => (
+                  <button
+                    key={group.id}
+                    type="button"
+                    onClick={() => openGroup(group.id)}
+                    className="flex w-full items-center gap-3 px-4 py-3.5 text-start transition-colors hover:bg-sunken/60"
+                  >
+                    <GroupTile icon={group.icon} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{group.name}</span>
+                      <span className="block truncate text-sm text-quiet">
+                        {activeMembers(group)
+                          .map((member) => (member.userId === user.id ? 'You' : member.name))
+                          .join(', ')}
+                      </span>
+                    </span>
+                    <BalanceText amount={balance} currency={group.currency} />
+                    <ChevronRight className="size-4 shrink-0 text-quiet" aria-hidden />
+                  </button>
+                ))}
+              </Card>
+            </section>
+
+            {friends.length > 0 && (
+              <section className="min-w-0">
+                <SectionTitle>People</SectionTitle>
+                <Card className="divide-y divide-line overflow-hidden">
+                  {friends.map((friend) => (
+                    <button
+                      key={friend.key}
+                      type="button"
+                      onClick={() => friend.groups[0] && openGroup(friend.groups[0].id, 'balances')}
+                      className="flex w-full items-center gap-3 px-4 py-3.5 text-start transition-colors hover:bg-sunken/60"
+                    >
+                      <Avatar member={friend.member} className="size-10" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{friend.member.name}</span>
+                        <span className="block truncate text-sm text-quiet">
+                          {friend.groups.map((group) => group.name).join(', ')}
+                        </span>
+                      </span>
+                      <BalanceText amount={friend.amount} currency={friend.currency} owedWords="owes you" />
+                    </button>
+                  ))}
+                </Card>
+              </section>
+            )}
+
+            {recent.length > 0 && (
+              <section className="min-w-0 lg:col-span-2">
+                <SectionTitle>Recent</SectionTitle>
+                <Card className="divide-y divide-line overflow-hidden">
+                  {recent.map(({ group, expense }) => (
+                    <ExpenseRow
+                      key={expense.id}
+                      expense={expense}
+                      group={group}
+                      userId={user.id}
+                      showGroup
+                      onOpen={() => {
+                        openGroup(group.id);
+                        openSheet(`expense.${expense.id}`);
+                      }}
+                    />
+                  ))}
+                </Card>
+              </section>
+            )}
+          </div>
+          <FloatingAddButton />
         </>
       )}
     </main>
+  );
+}
+
+type BalanceTextProps = { amount: number; currency: string; owedWords?: string };
+
+function BalanceText({ amount, currency, owedWords = 'you are owed' }: BalanceTextProps) {
+  if (amount === 0) return <span className="shrink-0 text-sm text-quiet">settled up</span>;
+  return (
+    <span className={`shrink-0 text-end ${balanceColor(amount)}`}>
+      <span className="block text-xs">{amount > 0 ? owedWords : 'you owe'}</span>
+      <Money amount={Math.abs(amount)} currency={currency} className="font-semibold" />
+    </span>
   );
 }

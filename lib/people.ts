@@ -19,9 +19,12 @@ export function payerText(group: Group, expense: Expense, userId: string): strin
   return payers.length === 1 ? nameOf(group, first.memberId, userId) : `${payers.length} people`;
 }
 
-/** People from your other groups who could be added here without sending them a link. */
-export function knownPeople(groups: Group[], group: Group): Member[] {
-  const taken = new Set(activeMembers(group).map((member) => member.userId));
+/** People from your other groups who could be added without a link. With no group, for a new one. */
+export function knownPeople(groups: Group[], group: Group | null, userId?: string): Member[] {
+  const taken = new Set<string | null | undefined>([
+    userId,
+    ...(group ? activeMembers(group).map((member) => member.userId) : []),
+  ]);
   const found = new Map<string, Member>();
   for (const other of groups) {
     for (const member of activeMembers(other)) {

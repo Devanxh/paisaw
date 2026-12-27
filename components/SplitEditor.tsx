@@ -64,12 +64,11 @@ export function SplitEditor(props: Props) {
   };
 
   return (
-    <fieldset className="min-w-0">
-      <legend className="mb-1.5 text-sm text-quiet">Split</legend>
+    <div>
       <Segmented label="How to split" options={METHODS} value={method} onChange={onMethod} />
       <p className="mt-2 text-sm text-quiet">{METHODS.find((item) => item.value === method)?.help}</p>
 
-      <div className="mt-3 rounded-2xl border border-line px-4 py-2">
+      <div className="mt-2">
         {people.map((member) => {
           const name = nameOf(group, member.id, userId);
           const active = !ticks || included.has(member.id);
@@ -81,7 +80,7 @@ export function SplitEditor(props: Props) {
                     type="checkbox"
                     checked={active}
                     onChange={() => toggle(member.id)}
-                    className="size-5 shrink-0 accent-accent"
+                    className="size-5 shrink-0 accent-ink"
                   />
                   <span className={`truncate ${active ? '' : 'text-quiet'}`}>{name}</span>
                 </label>
@@ -119,6 +118,6 @@ export function SplitEditor(props: Props) {
           </p>
         )}
       </div>
-    </fieldset>
+    </div>
   );
 }

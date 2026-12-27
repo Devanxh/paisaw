@@ -26,8 +26,12 @@ Splitwise, and everyone agrees with the final numbers.
 
 ### Expenses
 
-- Amount, description, date, category and an optional note.
-- Paid by one person, or by several with the amount each one paid.
+- **Adding one takes two fields: the amount and what it was for.** You paid, it is today, and it is split
+  equally between everyone, unless you say otherwise. Those three lines stay folded until tapped.
+- One-tap suggestions for the item, from what the group adds most.
+- Optional: who paid (one person, or several with the amount each one paid), how it is split, date,
+  category and note.
+- Opening an expense shows who paid and each person's share. Editing is one tap further.
 - Five ways to split, the same as Splitwise:
 
 | Method     | What you enter                | Example: ₹1,000 between A, B and C    |
@@ -45,11 +49,19 @@ Splitwise, and everyone agrees with the final numbers.
 ### Balances: the final difference
 
 - **Home:** one figure at the top, "You are owed ₹2,450" or "You owe ₹800", then each group with your
-  balance in it. Different currencies are listed separately, never added together.
+  balance in it. Different currencies are listed separately, never added together. Below that, what each
+  person owes you over all groups, and the latest expenses.
 - **Group:** your balance at the top, then who pays whom.
 - **Simplify debts**, on by default and set per group: fewer payments, same totals. If A owes B ₹20 and
   B owes C ₹20, A pays C ₹20.
 - **Settle up:** record a full or partial payment. The app records payments; it does not move money.
+
+### Look
+
+- One yellow button per screen: the main action. Green is money owed to you, red is money you owe.
+- Each group has its own colour and icon.
+- Phones get a floating Add button and sheets that swipe away. Wide screens get a sidebar with all groups,
+  and who pays whom next to the expenses.
 
 ### Categories
 
@@ -139,12 +151,14 @@ the old link.
 ## 7. Done when
 
 Checked on 28 December 2026 in a real browser with two people, a production build and a Postgres server.
-The login was a stand-in, because Clerk's keys weren't set up yet.
+The login was a stand-in, so that two test people could sign in without real Google accounts.
 
 - [x] Two people with separate accounts share a group and see the same balances.
 - [x] All five split methods and several payers save, reopen and edit correctly.
 - [x] An expense added offline survives a reload, syncs once, and is not duplicated.
 - [x] Editing an expense someone else changed does not overwrite theirs.
+- [x] An expense can be saved with only an amount and an item, using just the keyboard.
+- [x] No problems found by the axe accessibility check, on phone and desktop sizes, in light and dark.
 - [x] Someone outside a group can't read or change it.
 - [ ] Google login through Clerk works, on a computer and on a phone.
 - [ ] It is comfortable to use on real phones, in light and dark, installed to the home screen.

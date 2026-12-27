@@ -4,7 +4,8 @@ import { Link2, Pencil, Plus, RotateCcw, UserMinus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { activeMembers, knownPeople } from '@/lib/people';
 import type { Group, Member } from '@/lib/types';
-import { Avatar, Button, fieldClass, IconButton, Problem } from './ui';
+import { Avatar } from './icons';
+import { Button, fieldClass, IconButton, Problem } from './ui';
 import { useSave } from './useSave';
 
 export function People({ group, groups, me }: { group: Group; groups: Group[]; me: Member }) {

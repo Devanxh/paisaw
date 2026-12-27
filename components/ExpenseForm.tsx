@@ -1,59 +1,74 @@
 'use client';
 
-import { Trash2 } from 'lucide-react';
-import { type FormEvent, useMemo, useState } from 'react';
-import { toast } from 'sonner';
-import { closeSheet } from '@/client/navigate';
-import { CATEGORIES, suggestCategory } from '@/lib/categories';
+import { type FormEvent, useMemo, useRef, useState } from 'react';
+import { suggestCategory } from '@/lib/categories';
 import type { Draft } from '@/lib/draft';
-import { hasTicks, leftToPay, readEntries, readPayers, type Typed, typedFrom, typedSplit } from '@/lib/form';
-import { currencyDigits, currencySymbol, parseDecimal, toDecimal } from '@/lib/money';
-import { nameOf } from '@/lib/people';
+import { hasTicks, readEntries, readPayers, type Typed, typedFrom, typedSplit } from '@/lib/form';
+import { currencyDigits, parseDecimal, toDecimal } from '@/lib/money';
+import { suggestItems, type Suggestion } from '@/lib/overview';
+import { findMe } from '@/lib/people';
 import { buildShares, RuleError } from '@/lib/split';
-import type { Expense, Group, SplitMethod } from '@/lib/types';
-import { SplitEditor } from './SplitEditor';
-import { Button, Field, fieldClass, FormActions, selectClass } from './ui';
+import type { Group, Share, SplitMethod } from '@/lib/types';
+import { MainFields } from './MainFields';
+import { type Extra, MoreOptions } from './MoreOptions';
+import { SEVERAL } from './PayerPicker';
+import { GroupTile } from './icons';
+import { Button, FormActions, Money, selectClass } from './ui';
 import { useSave } from './useSave';
 
-type Props = { group: Group; userId: string; draft: Draft; saved?: Expense; onSaved: () => void };
+type Props = {
+  group: Group;
+  userId: string;
+  draft: Draft;
+  editing?: boolean;
+  /** Lets a new expense go in another group. What has been typed so far moves with it. */
+  switcher?: { groups: Group[]; onSwitch: (groupId: string, typed: Partial<Draft>) => void };
+  onSaved: () => void;
+};
 
-const SEVERAL = 'several';
-const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+type FieldErrors = { amount?: string; item?: string };
 
-export function ExpenseForm({ group, userId, draft, saved, onSaved }: Props) {
+/**
+ * Only the amount and the item are needed. Who paid, the split, and the rest start with sensible
+ * answers and stay folded away until someone wants to change them.
+ */
+export function ExpenseForm({ group, userId, draft, editing = false, switcher, onSaved }: Props) {
   // The form keeps the version it opened with. If a friend changes the expense meanwhile, saving is
   // refused instead of overwriting theirs.
   const [start] = useState(draft);
   const { currency } = group;
   const digits = currencyDigits(currency);
   const { save, saving, error, setError } = useSave();
+  const amountRef = useRef<HTMLInputElement>(null);
+  const itemRef = useRef<HTMLInputElement>(null);
 
   const [description, setDescription] = useState(start.description);
   const [amountText, setAmountText] = useState(start.amount === null ? '' : toDecimal(start.amount, digits));
   const [date, setDate] = useState(start.date);
   const [note, setNote] = useState(start.note);
   const [chosenCategory, setChosenCategory] = useState(start.category);
-  const [payer, setPayer] = useState(start.payers.length === 1 ? (start.payers[0]?.memberId ?? '') : SEVERAL);
+  const [payer, setPayer] = useState(
+    start.payers.length === 1 ? (start.payers[0]?.memberId ?? SEVERAL) : SEVERAL,
+  );
   const [paidTyped, setPaidTyped] = useState<Typed>(typedFrom(start.payers, digits));
   const [method, setMethod] = useState(start.method);
   const [included, setIncluded] = useState(new Set(start.entries.map((entry) => entry.memberId)));
   const [typed, setTyped] = useState<Typed>(typedSplit(start, currency));
+  const [open, setOpen] = useState<Extra | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const people = useMemo(() => {
     const onExpense = new Set([...start.payers, ...start.entries].map((entry) => entry.memberId));
     return group.members.filter((member) => !member.removed || onExpense.has(member.id));
   }, [group.members, start]);
   const ids = people.map((member) => member.id);
+  const suggestions = useMemo(() => (editing ? [] : suggestItems(group)), [editing, group]);
   const category = chosenCategory ?? suggestCategory(description) ?? 'other';
   const amount = parseDecimal(amountText, digits) ?? 0;
 
-  const read = () => {
-    if (amount <= 0) throw new RuleError('Enter the amount.');
-    const payers =
-      payer === SEVERAL ? readPayers(ids, paidTyped, currency) : [{ memberId: payer, value: amount }];
-    const entries = readEntries(method, ids, included, typed, currency);
-    return { payers, entries, shares: buildShares(amount, method, payers, entries) };
-  };
+  const payers = () =>
+    payer === SEVERAL ? readPayers(ids, paidTyped, currency) : [{ memberId: payer, value: amount }];
+  const entries = () => readEntries(method, ids, included, typed, currency);
 
   const changeMethod = (next: SplitMethod) => {
     // Amounts, percentages and shares mean different things, so what was typed doesn't carry over.
@@ -62,10 +77,31 @@ export function ExpenseForm({ group, userId, draft, saved, onSaved }: Props) {
     setMethod(next);
   };
 
+  const useSuggestion = (item: Suggestion) => {
+    setDescription(item.description);
+    setChosenCategory(item.category);
+    setFieldErrors((errors) => ({ ...errors, item: undefined }));
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const missing: FieldErrors = {
+      ...(amount <= 0 && {
+        amount: amountText.trim() ? 'Enter a number, such as 250.' : 'Enter the amount.',
+      }),
+      ...(!description.trim() && { item: 'Say what it was for.' }),
+    };
+    setFieldErrors(missing);
+    if (missing.amount) return amountRef.current?.focus();
+    if (missing.item) return itemRef.current?.focus();
+
+    let part: Extra = 'payer';
     try {
-      const { payers, entries } = read();
+      const paid = payers();
+      const paidTotal = paid.reduce((sum, item) => sum + item.value, 0);
+      if (paidTotal === amount) part = 'split';
+      const split = entries();
+      buildShares(amount, method, paid, split);
       const done = await save({
         type: 'expense.save',
         groupId: group.id,
@@ -78,165 +114,118 @@ export function ExpenseForm({ group, userId, draft, saved, onSaved }: Props) {
         date,
         note: note.trim(),
         method,
-        payers,
-        entries,
+        payers: paid,
+        entries: split,
       });
       if (done) onSaved();
     } catch (problem) {
       if (!(problem instanceof RuleError)) throw problem;
+      setOpen(part);
       setError(problem.message);
     }
+    return undefined;
   };
 
-  const remove = async () => {
-    const target = { groupId: group.id, expenseId: start.expenseId };
-    if (!(await save({ type: 'expense.delete', ...target, baseRev: start.baseRev }))) return;
-    closeSheet();
-    toast('Expense deleted', {
-      action: {
-        label: 'Undo',
-        onClick: () => void save({ type: 'expense.restore', ...target, baseRev: start.baseRev + 1 }),
-      },
-    });
-  };
-
-  const paidLeft = () => {
-    try {
-      return leftToPay(amount, readPayers(ids, paidTyped, currency), currency);
-    } catch {
-      return 'Check the amounts';
-    }
-  };
+  let shares: Share[] = [];
+  try {
+    if (amount > 0) shares = buildShares(amount, method, payers(), entries());
+  } catch (problem) {
+    if (!(problem instanceof RuleError)) throw problem;
+  }
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="space-y-5">
-      <Field label="Amount">
-        <span className="flex items-center rounded-xl border border-edge bg-raised pl-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
-          <span className="text-2xl text-quiet">{currencySymbol(currency)}</span>
-          <input
-            inputMode={digits > 0 ? 'decimal' : 'numeric'}
-            autoComplete="off"
-            placeholder="0"
-            required
-            // A new expense starts with its amount. Opening a saved one shouldn't raise the keyboard.
-            data-focus={!saved || undefined}
-            value={amountText}
-            onChange={(event) => setAmountText(event.target.value)}
-            className="min-h-14 w-full min-w-0 bg-transparent px-2 text-3xl font-semibold tabular-nums outline-none placeholder:text-quiet/50"
-          />
-        </span>
-      </Field>
-
-      <Field label="What was it for?">
-        <input
-          required
-          maxLength={120}
-          placeholder="Dinner, taxi, groceries"
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          className={fieldClass}
+    <form noValidate onSubmit={(event) => void submit(event)} className="space-y-5">
+      {switcher && (
+        <GroupSwitch
+          group={group}
+          groups={switcher.groups}
+          onChange={(id) =>
+            switcher.onSwitch(id, { amount: amount || null, description, category: chosenCategory })
+          }
         />
-      </Field>
-
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Category">
-          <select
-            value={category}
-            onChange={(event) => setChosenCategory(event.target.value)}
-            className={selectClass}
-          >
-            {CATEGORIES.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Date">
-          <input
-            type="date"
-            required
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-            className={fieldClass}
-          />
-        </Field>
-      </div>
-
-      <Field label="Paid by">
-        <select value={payer} onChange={(event) => setPayer(event.target.value)} className={selectClass}>
-          {people.map((member) => (
-            <option key={member.id} value={member.id}>
-              {nameOf(group, member.id, userId)}
-            </option>
-          ))}
-          <option value={SEVERAL}>Several people</option>
-        </select>
-      </Field>
-      {payer === SEVERAL && (
-        <div className="rounded-2xl border border-line px-4 py-2">
-          {people.map((member) => (
-            <label key={member.id} className="flex items-center gap-3 py-1.5">
-              <span className="min-w-0 flex-1 truncate">{nameOf(group, member.id, userId)}</span>
-              <input
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder="0"
-                value={paidTyped[member.id] ?? ''}
-                onChange={(event) => setPaidTyped({ ...paidTyped, [member.id]: event.target.value })}
-                className={`${fieldClass} max-w-32 text-right tabular-nums`}
-              />
-            </label>
-          ))}
-          <p className="py-2 text-right text-sm text-quiet">{paidLeft()}</p>
-        </div>
       )}
-
-      <SplitEditor
+      <MainFields
+        currency={currency}
+        amountRef={amountRef}
+        itemRef={itemRef}
+        amountText={amountText}
+        onAmount={setAmountText}
+        description={description}
+        onDescription={setDescription}
+        category={category}
+        errors={fieldErrors}
+        suggestions={description ? [] : suggestions}
+        onSuggestion={useSuggestion}
+        startHere={!editing}
+      />
+      <MoreOptions
         group={group}
         userId={userId}
         people={people}
         amount={amount}
+        open={open}
+        onOpen={setOpen}
+        payer={payer}
+        onPayer={setPayer}
+        paidTyped={paidTyped}
+        onPaidTyped={setPaidTyped}
         method={method}
         onMethod={changeMethod}
         included={included}
         onIncluded={setIncluded}
         typed={typed}
         onTyped={setTyped}
+        date={date}
+        onDate={setDate}
+        category={category}
+        onCategory={setChosenCategory}
+        note={note}
+        onNote={setNote}
       />
-
-      <Field label="Note (optional)">
-        <textarea
-          rows={2}
-          maxLength={1000}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          className={`${fieldClass} py-2.5`}
-        />
-      </Field>
-
-      {saved && (
-        <p className="text-sm text-quiet">
-          Added by {nameOf(group, saved.createdBy, userId)}, {dateTime.format(new Date(saved.createdAt))}
-          {saved.rev > 1 && (
-            <>
-              <br />
-              Last changed by {nameOf(group, saved.updatedBy, userId)},{' '}
-              {dateTime.format(new Date(saved.updatedAt))}
-            </>
-          )}
-        </p>
-      )}
-      <FormActions error={error}>
-        {saved && (
-          <Button look="danger" disabled={saving} onClick={() => void remove()}>
-            <Trash2 className="size-4" aria-hidden /> Delete
-          </Button>
-        )}
-        <Button look="primary" type="submit" disabled={saving} className="flex-1">
-          {saved ? 'Save changes' : 'Add expense'}
+      <FormActions
+        error={error}
+        note={<Outcome shares={shares} me={findMe(group, userId)?.id} currency={currency} />}
+      >
+        <Button look="primary" type="submit" disabled={saving} size="large" className="flex-1">
+          {editing ? 'Save changes' : 'Add expense'}
         </Button>
       </FormActions>
     </form>
+  );
+}
+
+/** What the expense will do to your balance, before it is saved. */
+function Outcome({ shares, me, currency }: { shares: Share[]; me: string | undefined; currency: string }) {
+  if (shares.length === 0) return 'Everything else is optional.';
+  const mine = shares.find((share) => share.memberId === me);
+  const net = mine ? mine.paid - mine.owed : 0;
+  if (net === 0) return 'This won’t change your balance.';
+  return (
+    <>
+      {net > 0 ? 'You’ll get back ' : 'You’ll owe '}
+      <Money amount={Math.abs(net)} currency={currency} className="font-semibold text-ink" />
+    </>
+  );
+}
+
+type GroupSwitchProps = { group: Group; groups: Group[]; onChange: (groupId: string) => void };
+
+function GroupSwitch({ group, groups, onChange }: GroupSwitchProps) {
+  return (
+    <label className="flex items-center gap-3">
+      <GroupTile icon={group.icon} />
+      <span className="sr-only">Group</span>
+      <select
+        value={group.id}
+        onChange={(event) => onChange(event.target.value)}
+        className={`${selectClass} font-medium`}
+      >
+        {groups.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

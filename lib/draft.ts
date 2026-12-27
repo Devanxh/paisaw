@@ -1,3 +1,4 @@
+import { today } from './dates.ts';
 import type { OpOf } from './ops.ts';
 import type { Entry } from './split.ts';
 import type { Expense, SplitMethod } from './types.ts';
@@ -15,14 +16,6 @@ export type Draft = {
   payers: Entry[];
   entries: Entry[];
 };
-
-const pad = (value: number) => String(value).padStart(2, '0');
-
-/** Today as YYYY-MM-DD in the person's own time zone. */
-export function today(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 export function newDraft(myId: string, memberIds: string[]): Draft {
   return {

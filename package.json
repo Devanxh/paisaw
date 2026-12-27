@@ -19,6 +19,7 @@
     "check": "npm run typecheck && npm run lint && prettier --check . && npm test && npm run build"
   },
   "dependencies": {
+    "@base-ui/react": "^1.10.0",
     "@clerk/nextjs": "^7.15.3",
     "@vercel/functions": "^4.0.8",
     "drizzle-orm": "^0.45.4",

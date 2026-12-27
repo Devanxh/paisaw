@@ -1,15 +1,16 @@
 'use client';
 
-import { Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { toast } from 'sonner';
 import { closeSheet } from '@/client/navigate';
 import { transfers } from '@/lib/balances';
-import { today } from '@/lib/draft';
+import { today } from '@/lib/dates';
 import { currencyDigits, currencySymbol, parseDecimal, toDecimal } from '@/lib/money';
 import { findMe, nameOf } from '@/lib/people';
-import type { Expense, Group } from '@/lib/types';
-import { Button, Field, fieldClass, FormActions, selectClass } from './ui';
+import type { Expense, Group, Member } from '@/lib/types';
+import { Avatar } from './icons';
+import { Button, Field, fieldClass, FormActions, IconButton, selectClass } from './ui';
 import { useSave } from './useSave';
 
 type Props = { group: Group; userId: string; from?: string; to?: string; payment?: Expense };
@@ -45,6 +46,7 @@ export function SettleForm({ group, userId, from, to, payment }: Props) {
   const [amountText, setAmountText] = useState(start?.amount ? toDecimal(start.amount, digits) : '');
   const [date, setDate] = useState(payment?.date ?? today());
   const { save, saving, error, setError } = useSave();
+  const choices = { group, userId, people };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -85,56 +87,47 @@ export function SettleForm({ group, userId, from, to, payment }: Props) {
   };
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="space-y-5">
+    <form noValidate onSubmit={(event) => void submit(event)} className="space-y-5">
       {!start && <p className="text-quiet">Everyone is settled up, but you can still record a payment.</p>}
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Who paid">
-          <select value={payer} onChange={(event) => setPayer(event.target.value)} className={selectClass}>
-            {people.map((member) => (
-              <option key={member.id} value={member.id}>
-                {nameOf(group, member.id, userId)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Who received it">
-          <select
-            value={receiver}
-            onChange={(event) => setReceiver(event.target.value)}
-            className={selectClass}
-          >
-            {people.map((member) => (
-              <option key={member.id} value={member.id}>
-                {nameOf(group, member.id, userId)}
-              </option>
-            ))}
-          </select>
-        </Field>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-1.5">
+        <PersonSelect label="Who paid" value={payer} onChange={setPayer} {...choices} />
+        <IconButton
+          label="Swap the two people"
+          onClick={() => {
+            setPayer(receiver);
+            setReceiver(payer);
+          }}
+        >
+          <ArrowLeftRight className="size-5" />
+        </IconButton>
+        <PersonSelect label="Who got it" value={receiver} onChange={setReceiver} {...choices} />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label={`Amount (${currencySymbol(group.currency)})`}>
+      <Field label="Amount">
+        <span className="flex items-center gap-3 rounded-2xl border-2 border-field bg-raised px-4 transition-[border-color,box-shadow] duration-150 focus-within:border-ink focus-within:shadow-[0_0_0_4px_var(--accent)]">
+          <span aria-hidden className="text-3xl font-medium text-quiet">
+            {currencySymbol(group.currency)}
+          </span>
           <input
             inputMode={digits > 0 ? 'decimal' : 'numeric'}
             autoComplete="off"
             placeholder="0"
-            required
+            aria-required
             value={amountText}
             onChange={(event) => setAmountText(event.target.value)}
-            className={`${fieldClass} font-semibold tabular-nums`}
+            className="min-h-18 w-full min-w-0 bg-transparent text-[2.5rem] font-semibold tracking-tight tabular-nums outline-none placeholder:text-quiet/60"
           />
-        </Field>
-        <Field label="Date">
-          <input
-            type="date"
-            required
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-            className={fieldClass}
-          />
-        </Field>
-      </div>
-      <p className="text-sm text-quiet">This records the payment. Send the money yourself, by UPI or cash.</p>
-      <FormActions error={error}>
+        </span>
+      </Field>
+      <Field label="Date">
+        <input
+          type="date"
+          required
+          value={date}
+          onChange={(event) => event.target.value && setDate(event.target.value)}
+          className={fieldClass}
+        />
+      </Field>
+      <FormActions error={error} note="This only keeps a record. Pay by UPI or cash.">
         {payment && (
           <Button look="danger" disabled={saving} onClick={() => void remove()}>
             <Trash2 className="size-4" aria-hidden /> Delete
@@ -145,5 +138,32 @@ export function SettleForm({ group, userId, from, to, payment }: Props) {
         </Button>
       </FormActions>
     </form>
+  );
+}
+
+type PersonSelectProps = {
+  label: string;
+  value: string;
+  onChange: (id: string) => void;
+  group: Group;
+  userId: string;
+  people: Member[];
+};
+
+function PersonSelect({ label, value, onChange, group, userId, people }: PersonSelectProps) {
+  const person = people.find((member) => member.id === value);
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+      {person && <Avatar member={person} className="size-14 text-xl" />}
+      <Field label={label}>
+        <select value={value} onChange={(event) => onChange(event.target.value)} className={selectClass}>
+          {people.map((member) => (
+            <option key={member.id} value={member.id}>
+              {nameOf(group, member.id, userId)}
+            </option>
+          ))}
+        </select>
+      </Field>
+    </div>
   );
 }

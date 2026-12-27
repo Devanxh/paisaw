@@ -53,7 +53,7 @@ export function GroupSettings({ group, groups, me }: { group: Group; groups: Gro
           aria-label="Simplify debts"
           checked={group.simplify}
           onChange={(event) => void save({ ...current, simplify: event.target.checked })}
-          className="mt-0.5 size-5 shrink-0 accent-accent"
+          className="mt-0.5 size-5 shrink-0 accent-ink"
         />
         <span>
           <span className="font-medium">Simplify debts</span>

@@ -4,7 +4,8 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { callApi } from '@/client/api';
 import type { Invite } from '@/lib/types';
-import { Button, Card, Empty, GroupIcon, Loading, Problem } from './ui';
+import { GroupTile } from './icons';
+import { Button, Card, Empty, Loading, Problem } from './ui';
 import { useSession } from './useSession';
 
 const messageOf = (problem: unknown) =>
@@ -53,7 +54,7 @@ export function Join() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
       <Card className="p-6">
-        <GroupIcon icon={invite.icon} />
+        <GroupTile icon={invite.icon} size="large" />
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">Join {invite.name}</h1>
         {invite.unclaimed.length > 0 && (
           <>

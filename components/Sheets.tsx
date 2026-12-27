@@ -1,10 +1,14 @@
 'use client';
 
+import { type ReactNode, useState } from 'react';
 import { closeSheet } from '@/client/navigate';
 import { discard, useStore } from '@/client/store';
-import { draftFromExpense, draftFromRefused, newDraft } from '@/lib/draft';
-import { activeMembers, findMe } from '@/lib/people';
+import { draftFromExpense, draftFromRefused } from '@/lib/draft';
+import { byLastUsed } from '@/lib/overview';
+import { findMe } from '@/lib/people';
 import type { Group, User } from '@/lib/types';
+import { AddExpense } from './AddExpense';
+import { ExpenseDetails } from './ExpenseDetails';
 import { ExpenseForm } from './ExpenseForm';
 import { GroupSettings } from './GroupSettings';
 import { NewGroup } from './NewGroup';
@@ -13,100 +17,85 @@ import { SettleForm } from './SettleForm';
 import { Sheet } from './Sheet';
 import { Empty } from './ui';
 
-type Props = { sheet: string; groups: Group[]; group: Group | undefined; user: User };
+type Props = { sheet: string | null; groups: Group[]; group: Group | undefined; user: User };
+type Content = { title: string; body: ReactNode };
 
 /** Shows the sheet named in the URL, such as "settings" or "expense.<id>". */
-export function Sheets({ sheet, groups, group: openGroup, user }: Props) {
+export function Sheets({ sheet, ...props }: Props) {
+  // Remembers the last one, so there is something to show while it slides away.
+  const [last, setLast] = useState(sheet);
+  if (sheet && sheet !== last) setLast(sheet);
+  const name = sheet ?? last ?? '';
+  const { title, body } = useContent(name, props);
+  return (
+    <Sheet open={sheet !== null} name={name} title={title}>
+      {body}
+    </Sheet>
+  );
+}
+
+function useContent(sheet: string, { groups, group, user }: Omit<Props, 'sheet'>): Content {
   const { pending } = useStore();
   const [name, first, second] = sheet.split('.');
 
-  if (name === 'new-group') {
-    return (
-      <Sheet title="New group">
-        <NewGroup />
-      </Sheet>
-    );
-  }
+  if (name === 'new-group')
+    return { title: 'New group', body: <NewGroup groups={groups} userId={user.id} /> };
   if (name === 'refused') {
-    return (
-      <Sheet title="Changes that couldn’t be saved">
-        <Refused groups={groups} />
-      </Sheet>
-    );
+    return { title: 'Changes that couldn’t be saved', body: <Refused groups={groups} /> };
   }
   if (name === 'again') {
     const item = pending.find(({ seq }) => String(seq) === first);
-    const group = groups.find(({ id }) => id === item?.op.groupId);
-    if (item?.op.type === 'expense.save' && group) {
+    const target = groups.find(({ id }) => id === item?.op.groupId);
+    if (item?.op.type === 'expense.save' && target) {
       const { op, seq } = item;
-      const current = group.expenses.find(({ id }) => id === op.expenseId);
-      return (
-        <Sheet title="Enter it again">
-          <ExpenseForm
-            group={group}
-            userId={user.id}
-            draft={draftFromRefused(op, current)}
-            onSaved={() => {
-              void discard(seq);
-              closeSheet();
-            }}
-          />
-        </Sheet>
+      const saved = () => {
+        void discard(seq);
+        closeSheet();
+      };
+      const draft = draftFromRefused(
+        op,
+        target.expenses.find(({ id }) => id === op.expenseId),
       );
+      const body = <ExpenseForm group={target} userId={user.id} draft={draft} onSaved={saved} />;
+      return { title: 'Enter it again', body };
     }
   }
 
-  const me = openGroup && findMe(openGroup, user.id);
-  if (openGroup && me) {
+  const target = group ?? byLastUsed(groups)[0];
+  if (name === 'expense' && !first && target) {
+    const body = <AddExpense groups={groups} group={target} userId={user.id} canSwitch={!group} />;
+    return { title: 'Add expense', body };
+  }
+
+  const me = group && findMe(group, user.id);
+  if (group && me) {
     if (name === 'settings') {
-      return (
-        <Sheet title="Group settings">
-          <GroupSettings group={openGroup} groups={groups} me={me} />
-        </Sheet>
-      );
+      return { title: 'Group settings', body: <GroupSettings group={group} groups={groups} me={me} /> };
     }
     if (name === 'settle') {
-      return (
-        <Sheet title="Settle up">
-          <SettleForm group={openGroup} userId={user.id} from={first} to={second} />
-        </Sheet>
-      );
+      const body = <SettleForm group={group} userId={user.id} from={first} to={second} />;
+      return { title: 'Settle up', body };
     }
-    if (name === 'expense' && !first) {
-      const people = activeMembers(openGroup).map((member) => member.id);
-      return (
-        <Sheet title="Add expense">
-          <ExpenseForm
-            group={openGroup}
-            userId={user.id}
-            draft={newDraft(me.id, people)}
-            onSaved={closeSheet}
-          />
-        </Sheet>
-      );
-    }
-    const expense = openGroup.expenses.find(({ id }) => id === first);
-    if (name === 'expense' && expense && !expense.deleted) {
-      return expense.kind === 'payment' ? (
-        <Sheet title="Payment">
-          <SettleForm group={openGroup} userId={user.id} payment={expense} />
-        </Sheet>
-      ) : (
-        <Sheet title="Expense">
-          <ExpenseForm
-            group={openGroup}
-            userId={user.id}
-            draft={draftFromExpense(expense)}
-            saved={expense}
-            onSaved={closeSheet}
-          />
-        </Sheet>
-      );
+    const expense = group.expenses.find(({ id }) => id === first);
+    if (expense && !expense.deleted) {
+      if (expense.kind === 'payment') {
+        return { title: 'Payment', body: <SettleForm group={group} userId={user.id} payment={expense} /> };
+      }
+      if (name === 'edit') {
+        const draft = draftFromExpense(expense);
+        const body = (
+          <ExpenseForm group={group} userId={user.id} draft={draft} editing onSaved={closeSheet} />
+        );
+        return { title: 'Edit expense', body };
+      }
+      return {
+        title: 'Expense',
+        body: <ExpenseDetails group={group} userId={user.id} expense={expense} />,
+      };
     }
   }
-  return (
-    <Sheet title="Not found">
-      <Empty title="This isn’t here any more" text="It may have been deleted by someone in the group." />
-    </Sheet>
-  );
+  return {
+    title: 'Not found',
+    body: <Empty title="This isn’t here any more" text="It may have been deleted by someone in the group." />,
+  };
 }

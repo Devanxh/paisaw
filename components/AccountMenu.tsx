@@ -1,12 +1,17 @@
 'use client';
 
+import { Popover } from '@base-ui/react/popover';
 import { useClerk } from '@clerk/nextjs';
+import { LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { eraseLocal, useStore } from '@/client/store';
 import type { User } from '@/lib/types';
-import { Avatar, Button } from './ui';
+import { Avatar } from './icons';
+import { Button } from './ui';
 
-export function AccountMenu({ user, signedIn }: { user: User; signedIn: boolean }) {
+type Props = { user: User; signedIn: boolean; showName?: boolean };
+
+export function AccountMenu({ user, signedIn, showName = false }: Props) {
   const { signOut } = useClerk();
   const { pending } = useStore();
   const [leaving, setLeaving] = useState(false);
@@ -20,26 +25,37 @@ export function AccountMenu({ user, signedIn }: { user: User; signedIn: boolean 
   };
 
   return (
-    <details className="relative">
-      <summary
+    <Popover.Root>
+      <Popover.Trigger
         aria-label="Account"
-        className="flex size-11 list-none items-center justify-center rounded-full [&::-webkit-details-marker]:hidden"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-xl px-1.5 text-start transition-colors hover:bg-sunken data-popup-open:bg-sunken"
       >
         <Avatar member={user} />
-      </summary>
-      <div className="absolute right-0 z-10 mt-1 w-64 rounded-2xl border border-line bg-raised p-3 shadow-lg">
-        <p className="truncate px-1 font-medium">{user.name}</p>
-        {pending.length > 0 && (
-          <p className="mt-1 px-1 text-sm text-danger">
-            {pending.length} unsent {pending.length === 1 ? 'change' : 'changes'} will be lost if you sign
-            out.
-          </p>
-        )}
-        <Button className="mt-3 w-full" disabled={!signedIn || leaving} onClick={() => void leave()}>
-          {pending.length > 0 ? 'Sign out anyway' : 'Sign out'}
-        </Button>
-        {!signedIn && <p className="mt-2 px-1 text-sm text-quiet">Signing out needs internet.</p>}
-      </div>
-    </details>
+        {showName && <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{user.name}</span>}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner align="end" sideOffset={8} className="z-30">
+          <Popover.Popup className="popover w-64 rounded-2xl border border-line bg-raised p-2 text-ink shadow-xl outline-none">
+            <Popover.Title className="truncate px-2 pt-1.5 font-semibold">{user.name}</Popover.Title>
+            {pending.length > 0 && (
+              <p className="px-2 pt-1 text-sm text-minus">
+                {pending.length} unsent {pending.length === 1 ? 'change' : 'changes'} will be lost if you sign
+                out.
+              </p>
+            )}
+            {!signedIn && <p className="px-2 pt-1 text-sm text-quiet">Signing out needs internet.</p>}
+            <Button
+              look="quiet"
+              className="mt-2 w-full"
+              disabled={!signedIn || leaving}
+              onClick={() => void leave()}
+            >
+              <LogOut className="size-4" aria-hidden />
+              {pending.length > 0 ? 'Sign out anyway' : 'Sign out'}
+            </Button>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

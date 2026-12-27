@@ -26,8 +26,8 @@ export function showNewGroup(id: string): void {
   window.history.replaceState(null, '', `/?g=${id}`);
 }
 
-export function openGroup(id: string): void {
-  window.history.pushState(null, '', `/?g=${id}`);
+export function openGroup(id: string, tab?: string): void {
+  window.history.pushState(null, '', `/?g=${id}${tab ? `&tab=${tab}` : ''}`);
   window.scrollTo(0, 0);
 }
 

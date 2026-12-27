@@ -2,22 +2,31 @@
 
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#eeefed, #0e0f11);
-  --card: light-dark(#fcfcfa, #16171a);
-  --raised: light-dark(#ffffff, #1b1c20);
-  --sunken: light-dark(#e6e9e6, #212226);
-  --tab: light-dark(#ffffff, #3a3c44);
-  --ink: light-dark(#171a19, #e7e8eb);
-  --quiet: light-dark(#5c6460, #9b9da5);
-  --line: light-dark(#dfe4df, #25262b);
-  --edge: light-dark(#cdd4ce, #34363d);
-  --accent: light-dark(#2f54c7, #8aa8ff);
-  --on-accent: light-dark(#ffffff, #0c1a40);
-  --accent-soft: light-dark(#e2e7f7, #1f2740);
-  --plus: light-dark(#0e7350, #3ccf91);
-  --minus: light-dark(#b0430a, #f79a5b);
-  --danger: light-dark(#c62334, #ff7583);
+  --bg: light-dark(#f3f4f1, #0f1012);
+  --card: light-dark(#ffffff, #18191c);
+  --raised: light-dark(#ffffff, #202226);
+  --sunken: light-dark(#e9ebe7, #232529);
+  --tab: light-dark(#ffffff, #3a3d43);
+  --ink: light-dark(#16181a, #edeef0);
+  --quiet: light-dark(#5a605d, #a0a4ab);
+  --line: light-dark(#e2e5e0, #292b30);
+  /* Edges of fields, dark enough to be seen on their own. */
+  --field: light-dark(#8b918d, #6c7178);
+  /* The one main action on a screen. Never used for text. */
+  --accent: #ffc233;
+  --accent-hover: #ffb30f;
+  --on-accent: #1d1605;
+  /* What you are owed, and what you owe. Not used for anything else, apart from deleting. */
+  --plus: light-dark(#0a7550, #48d69c);
+  --minus: light-dark(#c02c3a, #ff8d92);
+  --panel: light-dark(#1b1e21, #1f2226);
+  --on-panel: #ffffff;
+  --panel-quiet: #c3c7cc;
+  --panel-plus: #6be3b1;
+  --panel-minus: #ffa9ac;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 6px 20px -8px rgb(0 0 0 / 0.1);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @theme inline {
@@ -29,14 +38,32 @@
   --color-ink: var(--ink);
   --color-quiet: var(--quiet);
   --color-line: var(--line);
-  --color-edge: var(--edge);
+  --color-field: var(--field);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
   --color-on-accent: var(--on-accent);
-  --color-accent-soft: var(--accent-soft);
   --color-plus: var(--plus);
   --color-minus: var(--minus);
-  --color-danger: var(--danger);
+  --color-panel: var(--panel);
+  --color-on-panel: var(--on-panel);
+  --color-panel-quiet: var(--panel-quiet);
+  --color-panel-plus: var(--panel-plus);
+  --color-panel-minus: var(--panel-minus);
+  --shadow-card: var(--shadow);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Colours made from one hue, set on the element as --hue. */
+.tint {
+  background: light-dark(oklch(0.94 0.045 var(--hue)), oklch(0.31 0.055 var(--hue)));
+  color: light-dark(oklch(0.44 0.12 var(--hue)), oklch(0.84 0.1 var(--hue)));
+}
+.solid {
+  background: oklch(0.53 0.13 var(--hue));
+  color: #fff;
+}
+.deep {
+  background: oklch(0.32 0.065 var(--hue));
 }
 
 @layer base {
@@ -54,8 +81,13 @@
     cursor: default;
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--ink);
     outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
   select {
     appearance: none;
@@ -73,33 +105,92 @@
   }
 }
 
-dialog.sheet {
-  opacity: 0;
-  transform: translateY(16px);
+/* Sheets: from the bottom on phones, in the middle on larger screens. */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #000;
+  opacity: calc(0.5 * (1 - var(--drawer-swipe-progress, 0)));
+  transition: opacity 350ms var(--ease-drawer);
+}
+.sheet-view {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 32rem;
+  max-height: calc(100dvh - 2.5rem);
+  overflow: hidden;
+  border-radius: 1.5rem 1.5rem 0 0;
+  outline: none;
+  transform: translateY(var(--drawer-swipe-movement-y, 0));
   transition:
-    opacity 180ms var(--ease-out),
-    transform 220ms var(--ease-out);
+    transform 350ms var(--ease-drawer),
+    opacity 200ms var(--ease-out);
 }
-dialog.sheet[open] {
-  opacity: 1;
-  transform: none;
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  transform: translateY(100%);
 }
-@starting-style {
-  dialog.sheet[open] {
+.sheet-backdrop[data-starting-style],
+.sheet-backdrop[data-ending-style] {
+  opacity: 0;
+}
+.sheet[data-ending-style],
+.sheet-backdrop[data-ending-style] {
+  transition-duration: 200ms;
+}
+.sheet[data-swiping],
+.sheet-backdrop[data-swiping] {
+  transition-duration: 0ms;
+}
+@media (min-width: 640px) {
+  .sheet-view {
+    align-items: center;
+    padding: 2rem;
+  }
+  .sheet {
+    max-height: min(48rem, 100%);
+    border-radius: 1.5rem;
+    transition-duration: 200ms;
+  }
+  .sheet[data-starting-style],
+  .sheet[data-ending-style] {
     opacity: 0;
-    transform: translateY(16px);
+    transform: scale(0.98);
   }
 }
-dialog.sheet::backdrop {
-  background: rgb(0 0 0 / 0.45);
+
+.popover {
+  transform-origin: var(--transform-origin);
+  transition:
+    transform 160ms var(--ease-out),
+    opacity 160ms var(--ease-out);
 }
-body:has(dialog[open]) {
-  overflow: hidden;
+.popover[data-starting-style],
+.popover[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
-    animation: none !important;
+  .sheet[data-starting-style],
+  .sheet[data-ending-style] {
+    opacity: 0;
+    transform: none;
+  }
+  .popover {
+    transform: none !important;
+  }
+  .animate-pulse {
+    animation: none;
   }
 }

@@ -1,17 +1,8 @@
 'use client';
 
+import { GROUP_LOOKS } from '@/lib/look';
+import { GroupTile } from './icons';
 import { Field, fieldClass } from './ui';
-
-const ICONS = [
-  { icon: '🏖️', label: 'Beach' },
-  { icon: '🏔️', label: 'Mountains' },
-  { icon: '✈️', label: 'Travel' },
-  { icon: '🏠', label: 'Home' },
-  { icon: '🍕', label: 'Food' },
-  { icon: '🎉', label: 'Party' },
-  { icon: '🏏', label: 'Sports' },
-  { icon: '👥', label: 'Friends' },
-];
 
 type Props = { name: string; onName: (name: string) => void; icon: string; onIcon: (icon: string) => void };
 
@@ -29,18 +20,18 @@ export function GroupFields({ name, onName, icon, onIcon }: Props) {
         />
       </Field>
       <fieldset>
-        <legend className="mb-1.5 text-sm text-quiet">Icon</legend>
+        <legend className="mb-1.5 text-sm font-medium">Icon</legend>
         <div className="grid grid-cols-8 gap-1.5">
-          {ICONS.map((item) => (
+          {Object.entries(GROUP_LOOKS).map(([key, { label }]) => (
             <button
-              key={item.icon}
+              key={key}
               type="button"
-              aria-label={item.label}
-              aria-pressed={icon === item.icon}
-              onClick={() => onIcon(item.icon)}
-              className="flex aspect-square items-center justify-center rounded-xl text-2xl transition hover:bg-sunken aria-pressed:bg-accent-soft aria-pressed:outline-2 aria-pressed:outline-accent"
+              aria-label={label}
+              aria-pressed={icon === key}
+              onClick={() => onIcon(key)}
+              className="flex min-h-12 items-center justify-center rounded-xl transition-colors hover:bg-sunken aria-pressed:bg-sunken aria-pressed:outline-2 aria-pressed:-outline-offset-2 aria-pressed:outline-ink"
             >
-              {item.icon}
+              <GroupTile icon={key} size="small" />
             </button>
           ))}
         </div>
