@@ -8,8 +8,7 @@ import { dayLabel } from '@/lib/dates';
 import { payerText } from '@/lib/people';
 import type { Expense, Group } from '@/lib/types';
 import { ExpenseRow } from './ExpenseRow';
-import { CategoryTile } from './icons';
-import { Card, Empty, fieldClass, Money, selectClass } from './ui';
+import { Empty, fieldClass, Money, Rows, selectClass } from './ui';
 
 const SEARCH_FROM = 6;
 
@@ -56,15 +55,7 @@ export function ExpenseList({ group, userId }: { group: Group; userId: string })
   }, [all, category, group, query, userId]);
 
   if (all.length === 0) {
-    return (
-      <Card>
-        <Empty
-          icon={<CategoryTile category="other" size="large" />}
-          title="No expenses yet"
-          text="Add the first one and everyone’s balance appears here."
-        />
-      </Card>
-    );
+    return <Empty title="No expenses yet" text="Add the first one and everyone’s balance appears here." />;
   }
   const used = new Set(
     all.filter((expense) => expense.kind === 'expense').map((expense) => expense.category),
@@ -75,14 +66,14 @@ export function ExpenseList({ group, userId }: { group: Group; userId: string })
       {all.length >= SEARCH_FROM && (
         <div className="mb-6 flex gap-2">
           <div className="relative min-w-0 flex-1">
-            <Search className="absolute top-3.5 left-3 size-4 text-quiet" aria-hidden />
+            <Search className="absolute top-4 left-3.5 size-4 text-quiet" aria-hidden />
             <input
               type="search"
               aria-label="Search expenses"
               placeholder="Search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              className={`${fieldClass} pl-9`}
+              className={`${fieldClass} pl-10`}
             />
           </div>
           <select
@@ -102,16 +93,16 @@ export function ExpenseList({ group, userId }: { group: Group; userId: string })
       )}
       {days.length === 0 && <Empty title="Nothing matches" text="Try another word or category." />}
       {days.map(({ day, expenses, spent }) => (
-        <section key={day} className="mt-6 first:mt-0">
-          <h2 className="mb-2 flex justify-between gap-4 px-1 text-sm text-quiet">
-            <span className="font-medium">{dayLabel(day)}</span>
+        <section key={day} className="mt-8 first:mt-0">
+          <h2 className="mb-1 flex justify-between gap-4 text-sm text-quiet">
+            <span>{dayLabel(day)}</span>
             {spent > 0 && expenses.length > 1 && (
               <span>
                 <Money amount={spent} currency={group.currency} /> spent
               </span>
             )}
           </h2>
-          <Card className="divide-y divide-line overflow-hidden">
+          <Rows>
             {expenses.map((expense) => (
               <ExpenseRow
                 key={expense.id}
@@ -121,7 +112,7 @@ export function ExpenseList({ group, userId }: { group: Group; userId: string })
                 waiting={waiting.has(expense.id)}
               />
             ))}
-          </Card>
+          </Rows>
         </section>
       ))}
     </>

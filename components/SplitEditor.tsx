@@ -80,7 +80,7 @@ export function SplitEditor(props: Props) {
                     type="checkbox"
                     checked={active}
                     onChange={() => toggle(member.id)}
-                    className="size-5 shrink-0 accent-ink"
+                    className="tick"
                   />
                   <span className={`truncate ${active ? '' : 'text-quiet'}`}>{name}</span>
                 </label>
@@ -113,7 +113,7 @@ export function SplitEditor(props: Props) {
           );
         })}
         {left && (
-          <p aria-live="polite" className="border-t border-line py-2.5 text-right text-sm font-medium">
+          <p aria-live="polite" className="pt-1.5 text-right text-sm font-medium">
             {left}
           </p>
         )}

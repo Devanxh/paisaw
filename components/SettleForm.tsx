@@ -6,9 +6,10 @@ import { toast } from 'sonner';
 import { closeSheet } from '@/client/navigate';
 import { transfers } from '@/lib/balances';
 import { today } from '@/lib/dates';
-import { currencyDigits, currencySymbol, parseDecimal, toDecimal } from '@/lib/money';
+import { currencyDigits, parseDecimal, toDecimal } from '@/lib/money';
 import { findMe, nameOf } from '@/lib/people';
 import type { Expense, Group, Member } from '@/lib/types';
+import { AmountInput } from './AmountInput';
 import { Avatar } from './icons';
 import { Button, Field, fieldClass, FormActions, IconButton, selectClass } from './ui';
 import { useSave } from './useSave';
@@ -102,22 +103,12 @@ export function SettleForm({ group, userId, from, to, payment }: Props) {
         </IconButton>
         <PersonSelect label="Who got it" value={receiver} onChange={setReceiver} {...choices} />
       </div>
-      <Field label="Amount">
-        <span className="flex items-center gap-3 rounded-2xl border-2 border-field bg-raised px-4 transition-[border-color,box-shadow] duration-150 focus-within:border-ink focus-within:shadow-[0_0_0_4px_var(--accent)]">
-          <span aria-hidden className="text-3xl font-medium text-quiet">
-            {currencySymbol(group.currency)}
-          </span>
-          <input
-            inputMode={digits > 0 ? 'decimal' : 'numeric'}
-            autoComplete="off"
-            placeholder="0"
-            aria-required
-            value={amountText}
-            onChange={(event) => setAmountText(event.target.value)}
-            className="min-h-18 w-full min-w-0 bg-transparent text-[2.5rem] font-semibold tracking-tight tabular-nums outline-none placeholder:text-quiet/60"
-          />
-        </span>
-      </Field>
+      <div className="rounded-3xl bg-sunken px-4 pt-5 pb-3 text-center">
+        <label htmlFor="payment" className="text-sm text-quiet">
+          Amount
+        </label>
+        <AmountInput id="payment" currency={group.currency} value={amountText} onChange={setAmountText} />
+      </div>
       <Field label="Date">
         <input
           type="date"

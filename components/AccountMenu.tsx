@@ -28,15 +28,15 @@ export function AccountMenu({ user, signedIn, showName = false }: Props) {
     <Popover.Root>
       <Popover.Trigger
         aria-label="Account"
-        className="flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-xl px-1.5 text-start transition-colors hover:bg-sunken data-popup-open:bg-sunken"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-full px-1.5 text-start transition-colors hover:bg-sunken data-popup-open:bg-sunken"
       >
-        <Avatar member={user} />
-        {showName && <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{user.name}</span>}
+        <Avatar member={user} className="size-8 text-sm" />
+        {showName && <span className="min-w-0 flex-1 truncate text-sm font-medium">{user.name}</span>}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" sideOffset={8} className="z-30">
           <Popover.Popup className="popover w-64 rounded-2xl border border-line bg-raised p-2 text-ink shadow-xl outline-none">
-            <Popover.Title className="truncate px-2 pt-1.5 font-semibold">{user.name}</Popover.Title>
+            <Popover.Title className="truncate px-2 pt-1.5 font-medium">{user.name}</Popover.Title>
             {pending.length > 0 && (
               <p className="px-2 pt-1 text-sm text-minus">
                 {pending.length} unsent {pending.length === 1 ? 'change' : 'changes'} will be lost if you sign

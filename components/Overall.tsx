@@ -1,5 +1,5 @@
 import type { Group } from '@/lib/types';
-import { Money } from './ui';
+import { BigMoney, Money } from './ui';
 
 type Props = { balances: { group: Group; balance: number }[] };
 
@@ -15,44 +15,32 @@ export function Overall({ balances }: Props) {
   const open = [...totals].filter(([, { owed, owe }]) => owed > 0 || owe > 0);
 
   return (
-    <section
-      aria-label="Your total"
-      className="rounded-3xl bg-panel px-6 py-7 text-on-panel [&>*+*]:mt-7 [&>*+*]:border-t [&>*+*]:border-white/12 [&>*+*]:pt-7"
-    >
+    <section aria-label="Your total" className="flex flex-wrap gap-x-16 gap-y-8">
       {open.length === 0 && (
         <div>
-          <p className="text-3xl font-semibold tracking-tight">You’re all settled up</p>
-          <p className="mt-1 text-panel-quiet">No one owes you, and you owe no one.</p>
+          <p className="text-quiet">Nothing to pay or collect</p>
+          <p className="mt-1.5 text-5xl font-medium tracking-[-0.045em]">All settled</p>
         </div>
       )}
       {open.map(([currency, { owed, owe }]) => {
         const net = owed - owe;
         return (
           <div key={currency}>
-            <p className="text-panel-quiet">
-              {net === 0 ? 'Overall, it evens out' : net > 0 ? 'Overall, you are owed' : 'Overall, you owe'}
-            </p>
-            <Money
+            <p className="text-quiet">{net === 0 ? 'It evens out' : net > 0 ? 'You are owed' : 'You owe'}</p>
+            <BigMoney
               amount={Math.abs(net)}
               currency={currency}
-              className={`mt-1 block text-5xl leading-[1.1] font-semibold tracking-tight ${net < 0 ? 'text-panel-minus' : 'text-panel-plus'}`}
+              className="mt-1.5 text-[3.5rem] leading-none lg:text-[4rem]"
             />
             {owed > 0 && owe > 0 && (
-              <>
-                <div aria-hidden className="mt-5 flex h-2 gap-0.5">
-                  <span className="rounded-full bg-panel-plus" style={{ flexGrow: owed }} />
-                  <span className="rounded-full bg-panel-minus" style={{ flexGrow: owe }} />
-                </div>
-                <p className="mt-2.5 flex flex-wrap justify-between gap-x-6 text-sm text-panel-quiet">
-                  <span>
-                    Owed to you{' '}
-                    <Money amount={owed} currency={currency} className="font-semibold text-on-panel" />
-                  </span>
-                  <span>
-                    You owe <Money amount={owe} currency={currency} className="font-semibold text-on-panel" />
-                  </span>
-                </p>
-              </>
+              <p className="mt-3.5 flex flex-wrap gap-x-4 text-sm text-quiet">
+                <span>
+                  <Money amount={owed} currency={currency} className="font-medium text-plus" /> to get
+                </span>
+                <span>
+                  <Money amount={owe} currency={currency} className="font-medium text-ink" /> to pay
+                </span>
+              </p>
             )}
           </div>
         );

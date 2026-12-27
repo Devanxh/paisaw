@@ -1,46 +1,49 @@
 'use client';
 
-import { LayoutGrid, Plus } from 'lucide-react';
+import { House, Plus } from 'lucide-react';
 import { memo, type ReactNode } from 'react';
 import { goHome, openGroup, openSheet } from '@/client/navigate';
 import { byLastUsed, myBalance } from '@/lib/overview';
 import type { Group, User } from '@/lib/types';
 import { AccountMenu } from './AccountMenu';
 import { GroupTile } from './icons';
-import { balanceColor, IconButton, Logo, Money } from './ui';
+import { IconButton, Logo, Money } from './ui';
 
 type Props = { groups: Group[]; user: User; signedIn: boolean; currentId: string | null };
 
 /** Only on wide screens. Phones have the same things on the home screen. */
 export const Sidebar = memo(function Sidebar({ groups, user, signedIn, currentId }: Props) {
   return (
-    <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line px-3 py-5 lg:flex">
-      <p className="flex items-center gap-2.5 px-2 text-lg font-semibold tracking-tight">
-        <Logo className="size-8" /> Evenly
+    <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-side px-3 py-5 lg:flex">
+      <p className="flex items-center gap-2.5 px-2.5 text-[17px] font-medium tracking-tight">
+        <Logo className="size-7" /> Evenly
       </p>
-      <nav aria-label="Main" className="mt-6 flex min-h-0 flex-1 flex-col">
+      <nav aria-label="Main" className="mt-7 flex min-h-0 flex-1 flex-col">
         <Item current={currentId === null} onClick={goHome}>
-          <LayoutGrid className="mx-1.5 size-5 shrink-0 text-quiet" aria-hidden /> Overview
+          <House className="size-4 shrink-0" strokeWidth={1.75} aria-hidden /> Home
         </Item>
-        <div className="mt-6 mb-1 flex items-center justify-between pl-2">
-          <h2 className="text-sm font-medium text-quiet">Groups</h2>
-          <IconButton label="New group" onClick={() => openSheet('new-group')}>
+        <div className="mt-6 flex items-center justify-between pl-2.5">
+          <h2 className="text-[13px] text-quiet">Groups</h2>
+          <IconButton label="New group" onClick={() => openSheet('new-group')} className="size-9">
             <Plus className="size-4" />
           </IconButton>
         </div>
-        <div className="-mx-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-1">
+        <div className="-mx-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-1 pt-1">
           {byLastUsed(groups).map((group) => {
             const balance = myBalance(group, user.id);
             return (
               <Item key={group.id} current={group.id === currentId} onClick={() => openGroup(group.id)}>
-                <GroupTile icon={group.icon} size="small" />
-                <span className="min-w-0 flex-1 py-1.5 leading-snug">
-                  <span className="block truncate">{group.name}</span>
-                  <span className={`block text-xs ${balanceColor(balance)}`}>
-                    {balance === 0 ? 'settled up' : balance > 0 ? 'you are owed ' : 'you owe '}
-                    {balance !== 0 && <Money amount={Math.abs(balance)} currency={group.currency} />}
+                <GroupTile icon={group.icon} size="small" className="-mx-2 bg-transparent" />
+                <span className="min-w-0 flex-1 truncate">{group.name}</span>
+                {balance !== 0 && (
+                  <span
+                    title={balance > 0 ? 'You are owed' : 'You owe'}
+                    className={`text-[13px] ${balance > 0 ? 'text-plus' : 'text-quiet'}`}
+                  >
+                    {balance > 0 && '+'}
+                    <Money amount={balance} currency={group.currency} />
                   </span>
-                </span>
+                )}
               </Item>
             );
           })}
@@ -65,7 +68,7 @@ function Item({
       type="button"
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
-      className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2 text-start text-[15px] font-medium transition-colors hover:bg-sunken aria-[current=page]:bg-sunken"
+      className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-start text-sm transition-colors hover:bg-sunken aria-[current=page]:bg-sunken aria-[current=page]:font-medium"
     >
       {children}
     </button>

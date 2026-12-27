@@ -1,8 +1,8 @@
 'use client';
 
 import type { RefObject } from 'react';
-import { currencyDigits, currencySymbol } from '@/lib/money';
 import type { Suggestion } from '@/lib/overview';
+import { AmountInput } from './AmountInput';
 import { CategoryTile } from './icons';
 
 type Props = {
@@ -21,92 +21,82 @@ type Props = {
   startHere: boolean;
 };
 
-const box =
-  'flex items-center gap-3 rounded-2xl border-2 border-field bg-raised px-4 transition-[border-color,box-shadow] duration-150 focus-within:border-ink focus-within:shadow-[0_0_0_4px_var(--accent)] has-aria-invalid:border-minus';
-
-/** The two things every expense needs, and the only two that stand out. */
+/** The two things every expense needs, in one block. Nothing else on the form is filled in like this. */
 export function MainFields(props: Props) {
   const { currency, amountRef, itemRef, amountText, onAmount, description, onDescription } = props;
   const { category, errors, suggestions, onSuggestion, startHere } = props;
 
   return (
-    <div className="space-y-4">
-      <div>
-        <label htmlFor="amount" className="mb-1.5 block text-sm font-semibold">
-          Amount
-        </label>
-        <div className={box}>
-          <span aria-hidden className="text-3xl font-medium text-quiet">
-            {currencySymbol(currency)}
-          </span>
-          <input
+    <div>
+      <div className="rounded-3xl bg-sunken has-aria-invalid:outline-2 has-aria-invalid:outline-minus">
+        <div className="px-4 pt-5 pb-3 text-center">
+          <label htmlFor="amount" className="text-sm text-quiet">
+            Amount
+          </label>
+          <AmountInput
             id="amount"
             ref={amountRef}
             data-focus={startHere || undefined}
-            inputMode={currencyDigits(currency) > 0 ? 'decimal' : 'numeric'}
+            currency={currency}
             enterKeyHint="next"
-            autoComplete="off"
-            placeholder="0"
-            aria-required
             aria-invalid={errors.amount ? true : undefined}
             aria-describedby={errors.amount ? 'amount-error' : undefined}
             value={amountText}
-            onChange={(event) => onAmount(event.target.value)}
+            onChange={onAmount}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' || description) return;
               event.preventDefault();
               itemRef.current?.focus();
             }}
-            className="min-h-18 w-full min-w-0 bg-transparent text-[2.5rem] font-semibold tracking-tight tabular-nums outline-none placeholder:text-quiet/60"
           />
+          {errors.amount && <FieldError id="amount-error">{errors.amount}</FieldError>}
         </div>
-        {errors.amount && <FieldError id="amount-error">{errors.amount}</FieldError>}
-      </div>
-
-      <div>
-        <label htmlFor="item" className="mb-1.5 block text-sm font-semibold">
-          What was it for?
-        </label>
-        <div className={`${box} pl-2.5`}>
-          <CategoryTile category={category} />
-          <input
-            id="item"
-            ref={itemRef}
-            enterKeyHint="done"
-            autoComplete="off"
-            maxLength={120}
-            placeholder="Dinner"
-            aria-required
-            aria-invalid={errors.item ? true : undefined}
-            aria-describedby={errors.item ? 'item-error' : undefined}
-            value={description}
-            onChange={(event) => onDescription(event.target.value)}
-            className="min-h-14 w-full min-w-0 bg-transparent text-lg font-medium outline-none placeholder:font-normal placeholder:text-quiet"
-          />
-        </div>
-        {errors.item && <FieldError id="item-error">{errors.item}</FieldError>}
-        {suggestions.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {suggestions.map((item) => (
-              <button
-                key={item.description}
-                type="button"
-                onClick={() => onSuggestion(item)}
-                className="min-h-9 max-w-full truncate rounded-full bg-sunken px-3.5 text-sm font-medium transition-colors hover:bg-line"
-              >
-                {item.description}
-              </button>
-            ))}
+        <div className="mx-4 border-t border-line" />
+        <div className="flex items-center gap-3 p-4">
+          <CategoryTile category={category} className="bg-raised" />
+          <div className="min-w-0 flex-1">
+            <label htmlFor="item" className="block text-sm text-quiet">
+              What was it for?
+            </label>
+            <input
+              id="item"
+              ref={itemRef}
+              enterKeyHint="done"
+              autoComplete="off"
+              maxLength={120}
+              placeholder="Dinner, taxi, rent"
+              aria-required
+              aria-invalid={errors.item ? true : undefined}
+              aria-describedby={errors.item ? 'item-error' : undefined}
+              value={description}
+              onChange={(event) => onDescription(event.target.value)}
+              className="amount w-full bg-transparent text-lg font-medium outline-none placeholder:font-normal placeholder:text-quiet"
+            />
+            {errors.item && <FieldError id="item-error">{errors.item}</FieldError>}
           </div>
-        )}
+        </div>
       </div>
+      {suggestions.length > 0 && (
+        <div className="no-scrollbar -mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5">
+          {suggestions.map((item) => (
+            <button
+              key={item.description}
+              type="button"
+              onClick={() => onSuggestion(item)}
+              className="min-h-9 shrink-0 rounded-full border border-line px-3.5 text-sm text-quiet transition-colors hover:bg-sunken hover:text-ink"
+            >
+              {item.description}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
 function FieldError({ id, children }: { id: string; children: string }) {
   return (
-    <p id={id} className="mt-1.5 text-sm font-medium text-minus">
+    <p id={id} className="mt-1 text-sm text-minus">
       {children}
     </p>
   );

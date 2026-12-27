@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { callApi } from '@/client/api';
 import type { Invite } from '@/lib/types';
 import { GroupTile } from './icons';
-import { Button, Card, Empty, Loading, Problem } from './ui';
+import { Button, Empty, Loading, Problem } from './ui';
 import { useSession } from './useSession';
 
 const messageOf = (problem: unknown) =>
@@ -53,9 +53,9 @@ export function Join() {
   }
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
-      <Card className="p-6">
+      <div>
         <GroupTile icon={invite.icon} size="large" />
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight">Join {invite.name}</h1>
+        <h1 className="mt-4 text-3xl font-medium tracking-[-0.03em]">Join {invite.name}</h1>
         {invite.unclaimed.length > 0 && (
           <>
             <p className="mt-1 text-quiet">Which of these is you?</p>
@@ -82,7 +82,7 @@ export function Join() {
           {invite.unclaimed.length > 0 ? 'None of these, add me' : 'Join group'}
         </Button>
         {error && <Problem>{error}</Problem>}
-      </Card>
+      </div>
     </main>
   );
 }

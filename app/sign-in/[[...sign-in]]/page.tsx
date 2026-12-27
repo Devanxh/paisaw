@@ -1,5 +1,4 @@
 import { SignIn } from '@clerk/nextjs';
-import { SignInPreview } from '@/components/SignInPreview';
 import { Logo } from '@/components/ui';
 
 /** The app's own colours, so the form follows light and dark like everything else. */
@@ -9,8 +8,8 @@ const appearance = {
     colorPrimaryForeground: 'var(--bg)',
     colorForeground: 'var(--ink)',
     colorMutedForeground: 'var(--quiet)',
-    colorBackground: 'var(--card)',
-    colorInput: 'var(--raised)',
+    colorBackground: 'var(--raised)',
+    colorInput: 'var(--sunken)',
     colorInputForeground: 'var(--ink)',
     colorNeutral: 'var(--ink)',
     colorDanger: 'var(--minus)',
@@ -20,16 +19,13 @@ const appearance = {
 
 export default function SignInPage() {
   return (
-    <main className="grid min-h-dvh lg:grid-cols-2">
-      <div className="flex flex-col items-center justify-center gap-8 px-4 py-10">
-        <div className="text-center">
-          <Logo className="mx-auto size-14" />
-          <h1 className="mt-5 text-3xl font-semibold tracking-tight">Welcome to Evenly</h1>
-          <p className="mt-2 text-quiet">Split trips and household expenses with friends.</p>
-        </div>
-        <SignIn path="/sign-in" signUpUrl="/sign-in" withSignUp appearance={appearance} />
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-9 px-5 py-10">
+      <div className="text-center">
+        <Logo className="mx-auto size-12" />
+        <h1 className="mt-6 text-4xl font-medium tracking-[-0.04em]">Split it evenly</h1>
+        <p className="mt-2.5 text-quiet">Trips and household expenses, shared with friends.</p>
       </div>
-      <SignInPreview />
+      <SignIn path="/sign-in" signUpUrl="/sign-in" withSignUp appearance={appearance} />
     </main>
   );
 }

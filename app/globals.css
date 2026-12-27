@@ -1,69 +1,70 @@
 @import 'tailwindcss';
 
+/* Almost no colour: ink on a plain page. Green is money coming to you, red is a problem or a delete. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f3f4f1, #0f1012);
-  --card: light-dark(#ffffff, #18191c);
-  --raised: light-dark(#ffffff, #202226);
-  --sunken: light-dark(#e9ebe7, #232529);
-  --tab: light-dark(#ffffff, #3a3d43);
-  --ink: light-dark(#16181a, #edeef0);
-  --quiet: light-dark(#5a605d, #a0a4ab);
-  --line: light-dark(#e2e5e0, #292b30);
-  /* Edges of fields, dark enough to be seen on their own. */
-  --field: light-dark(#8b918d, #6c7178);
-  /* The one main action on a screen. Never used for text. */
-  --accent: #ffc233;
-  --accent-hover: #ffb30f;
-  --on-accent: #1d1605;
-  /* What you are owed, and what you owe. Not used for anything else, apart from deleting. */
-  --plus: light-dark(#0a7550, #48d69c);
-  --minus: light-dark(#c02c3a, #ff8d92);
-  --panel: light-dark(#1b1e21, #1f2226);
-  --on-panel: #ffffff;
-  --panel-quiet: #c3c7cc;
-  --panel-plus: #6be3b1;
-  --panel-minus: #ffa9ac;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 6px 20px -8px rgb(0 0 0 / 0.1);
+  --bg: light-dark(#ffffff, #0e0e10);
+  --side: light-dark(#fbfbfc, #121214);
+  /* Sheets and menus, which sit above the page. */
+  --raised: light-dark(#ffffff, #18181b);
+  --sunken: light-dark(#f4f4f5, #232327);
+  --pressed: light-dark(#eaeaec, #2d2d32);
+  --tab: light-dark(#ffffff, #3d3d44);
+  --ink: light-dark(#111113, #f4f4f5);
+  --quiet: light-dark(#67676f, #a1a1aa);
+  --line: light-dark(#ededef, #26262a);
+  --field: light-dark(#8f8f98, #71717a);
+  --plus: light-dark(#0b7a4b, #45d497);
+  --minus: light-dark(#c4283a, #ff8d92);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @theme inline {
   --color-bg: var(--bg);
-  --color-card: var(--card);
+  --color-side: var(--side);
   --color-raised: var(--raised);
   --color-sunken: var(--sunken);
+  --color-pressed: var(--pressed);
   --color-tab: var(--tab);
   --color-ink: var(--ink);
   --color-quiet: var(--quiet);
   --color-line: var(--line);
   --color-field: var(--field);
-  --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-on-accent: var(--on-accent);
   --color-plus: var(--plus);
   --color-minus: var(--minus);
-  --color-panel: var(--panel);
-  --color-on-panel: var(--on-panel);
-  --color-panel-quiet: var(--panel-quiet);
-  --color-panel-plus: var(--panel-plus);
-  --color-panel-minus: var(--panel-minus);
-  --shadow-card: var(--shadow);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-/* Colours made from one hue, set on the element as --hue. */
+/* A person's own soft colour, from --hue. The only decoration in the app. */
 .tint {
-  background: light-dark(oklch(0.94 0.045 var(--hue)), oklch(0.31 0.055 var(--hue)));
-  color: light-dark(oklch(0.44 0.12 var(--hue)), oklch(0.84 0.1 var(--hue)));
+  background: light-dark(oklch(0.93 0.035 var(--hue)), oklch(0.34 0.045 var(--hue)));
+  color: light-dark(oklch(0.42 0.08 var(--hue)), oklch(0.88 0.05 var(--hue)));
 }
-.solid {
-  background: oklch(0.53 0.13 var(--hue));
-  color: #fff;
+
+/* A round tick in place of the browser's checkbox. */
+.tick {
+  appearance: none;
+  flex-shrink: 0;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 1.5px solid var(--field);
+  border-radius: 999px;
+  background: center / 0.875rem no-repeat;
 }
-.deep {
-  background: oklch(0.32 0.065 var(--hue));
+.tick:checked {
+  border-color: var(--ink);
+  background-color: var(--ink);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  .tick:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111113' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
 }
 
 @layer base {
@@ -98,7 +99,7 @@
     text-overflow: ellipsis;
   }
   /* Below 16px, iPhones zoom the page when a field is tapped. */
-  input,
+  input:not(.amount),
   select,
   textarea {
     font-size: 16px;
@@ -111,7 +112,7 @@
   inset: 0;
   z-index: 40;
   background: #000;
-  opacity: calc(0.5 * (1 - var(--drawer-swipe-progress, 0)));
+  opacity: calc(0.4 * (1 - var(--drawer-swipe-progress, 0)));
   transition: opacity 350ms var(--ease-drawer);
 }
 .sheet-view {
@@ -126,10 +127,10 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 32rem;
+  max-width: 29rem;
   max-height: calc(100dvh - 2.5rem);
   overflow: hidden;
-  border-radius: 1.5rem 1.5rem 0 0;
+  border-radius: 1.75rem 1.75rem 0 0;
   outline: none;
   transform: translateY(var(--drawer-swipe-movement-y, 0));
   transition:
@@ -159,7 +160,7 @@
   }
   .sheet {
     max-height: min(48rem, 100%);
-    border-radius: 1.5rem;
+    border-radius: 1.75rem;
     transition-duration: 200ms;
   }
   .sheet[data-starting-style],

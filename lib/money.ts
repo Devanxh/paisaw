@@ -49,6 +49,21 @@ export function formatMoney(minor: number, currency: string): string {
   return formatter(currency).format(minor / 10 ** currencyDigits(currency));
 }
 
+export type MoneyPart = { type: 'symbol' | 'main' | 'decimals'; text: string };
+
+/** The same text in pieces, so a large figure can set its symbol and decimals smaller. */
+export function moneyParts(minor: number, currency: string): MoneyPart[] {
+  const parts: MoneyPart[] = [];
+  for (const { type, value } of formatter(currency).formatToParts(minor / 10 ** currencyDigits(currency))) {
+    const kind =
+      type === 'currency' ? 'symbol' : type === 'decimal' || type === 'fraction' ? 'decimals' : 'main';
+    const last = parts.at(-1);
+    if (last?.type === kind) last.text += value;
+    else parts.push({ type: kind, text: value });
+  }
+  return parts;
+}
+
 /** "1,250.5" with 2 digits gives 125050. Works on the text, so there is no floating-point error. */
 export function parseDecimal(text: string, digits: number): number | null {
   const match = /^(-?)(\d*)(?:\.(\d*))?$/.exec(text.replaceAll(/[,\s]/g, ''));

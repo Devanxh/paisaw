@@ -23,7 +23,7 @@ export function People({ group, groups, me }: { group: Group; groups: Group[]; m
 
   return (
     <section>
-      <h3 className="font-semibold">People</h3>
+      <h3 className="font-medium">People</h3>
       <ul className="mt-1">
         {activeMembers(group).map((member) => (
           <Person key={member.id} group={group} member={member} isMe={member.id === me.id} />
@@ -144,7 +144,7 @@ function InviteLink({ group }: { group: Group }) {
   };
 
   return (
-    <div className="mt-4 rounded-2xl bg-sunken p-3">
+    <div className="mt-4">
       <div className="flex gap-2">
         <Button className="flex-1" onClick={() => void share()}>
           <Link2 className="size-4" aria-hidden /> Share invite link
@@ -153,7 +153,7 @@ function InviteLink({ group }: { group: Group }) {
           <RotateCcw className="size-4" />
         </IconButton>
       </div>
-      <p aria-live="polite" className="mt-2 px-1 text-sm wrap-anywhere text-quiet">
+      <p aria-live="polite" className="mt-2 text-sm wrap-anywhere text-quiet">
         {message ?? 'Anyone with the link can join and see every expense in this group.'}
       </p>
     </div>

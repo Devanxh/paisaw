@@ -20,18 +20,21 @@ export function GroupFields({ name, onName, icon, onIcon }: Props) {
         />
       </Field>
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium">Icon</legend>
+        <legend className="mb-1.5 text-sm text-quiet">Icon</legend>
         <div className="grid grid-cols-8 gap-1.5">
-          {Object.entries(GROUP_LOOKS).map(([key, { label }]) => (
+          {Object.entries(GROUP_LOOKS).map(([key, label]) => (
             <button
               key={key}
               type="button"
               aria-label={label}
               aria-pressed={icon === key}
               onClick={() => onIcon(key)}
-              className="flex min-h-12 items-center justify-center rounded-xl transition-colors hover:bg-sunken aria-pressed:bg-sunken aria-pressed:outline-2 aria-pressed:-outline-offset-2 aria-pressed:outline-ink"
+              className="group flex min-h-11 items-center justify-center rounded-full"
             >
-              <GroupTile icon={key} size="small" />
+              <GroupTile
+                icon={key}
+                className="bg-sunken transition-colors group-hover:bg-pressed group-aria-pressed:bg-ink group-aria-pressed:text-bg"
+              />
             </button>
           ))}
         </div>

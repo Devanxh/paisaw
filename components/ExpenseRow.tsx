@@ -1,12 +1,12 @@
 'use client';
 
-import { Clock, HandCoins } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { memo } from 'react';
 import { openSheet } from '@/client/navigate';
 import { findMe, objectName, payerText } from '@/lib/people';
 import type { Expense, Group } from '@/lib/types';
-import { CategoryTile, hueStyle } from './icons';
-import { balanceColor, Money } from './ui';
+import { CategoryTile, PaymentTile } from './icons';
+import { Money, rowClass } from './ui';
 
 type Props = {
   expense: Expense;
@@ -33,19 +33,9 @@ export const ExpenseRow = memo(function ExpenseRow(props: Props) {
     <button
       type="button"
       onClick={onOpen ?? (() => openSheet(`expense.${expense.id}`))}
-      className="flex w-full items-center gap-3 px-4 py-3 text-start transition-colors [contain-intrinsic-size:auto_66px] [content-visibility:auto] hover:bg-sunken/60"
+      className={`${rowClass} [contain-intrinsic-size:auto_66px] [content-visibility:auto] hover:bg-sunken`}
     >
-      {payment ? (
-        <span
-          aria-hidden
-          style={hueStyle(160)}
-          className="tint flex size-10 shrink-0 items-center justify-center rounded-xl"
-        >
-          <HandCoins className="size-5" />
-        </span>
-      ) : (
-        <CategoryTile category={expense.category} />
-      )}
+      {payment ? <PaymentTile /> : <CategoryTile category={expense.category} />}
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate font-medium">{title}</span>
@@ -54,25 +44,28 @@ export const ExpenseRow = memo(function ExpenseRow(props: Props) {
           )}
         </span>
         <span className="block truncate text-sm text-quiet">
-          {showGroup && group.name}
-          {!showGroup && payment && 'Payment'}
-          {!showGroup && !payment && (
-            <>
-              {payer} paid <Money amount={expense.amount} currency={group.currency} />
-            </>
-          )}
+          {showGroup ? group.name : payment ? 'Payment' : `${payer} paid`}
         </span>
       </span>
-      {payment ? (
-        <Money amount={expense.amount} currency={group.currency} className="font-semibold" />
-      ) : (
-        <span className={`shrink-0 text-end ${balanceColor(net)}`}>
-          <span className="block text-xs">
-            {!mine ? 'not involved' : net === 0 ? 'nothing owed' : net > 0 ? 'you lent' : 'you borrowed'}
+      <span className="shrink-0 text-end">
+        <Money amount={expense.amount} currency={group.currency} className="block font-medium" />
+        {!payment && (
+          <span className={`block text-sm ${net > 0 ? 'text-plus' : 'text-quiet'}`}>
+            {net === 0 ? (
+              mine ? (
+                'even'
+              ) : (
+                'not yours'
+              )
+            ) : (
+              <>
+                {net > 0 ? 'you get ' : 'you owe '}
+                <Money amount={Math.abs(net)} currency={group.currency} />
+              </>
+            )}
           </span>
-          {net !== 0 && <Money amount={Math.abs(net)} currency={group.currency} className="font-semibold" />}
-        </span>
-      )}
+        )}
+      </span>
     </button>
   );
 });

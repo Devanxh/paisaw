@@ -29,12 +29,12 @@ export function SyncBar() {
   const stuck = !online || syncError !== null;
 
   return (
-    <div aria-live="polite" className="mx-auto max-w-2xl px-4 text-sm lg:max-w-6xl lg:px-8">
+    <div aria-live="polite" className="mx-auto max-w-xl px-5 text-sm lg:max-w-6xl lg:px-10">
       {refused > 0 && (
         <button
           type="button"
           onClick={() => openSheet('refused')}
-          className="mt-3 flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3.5 text-left font-medium"
+          className="mt-3 flex min-h-11 w-full items-center gap-2.5 rounded-xl bg-sunken px-3.5 text-left font-medium"
         >
           <TriangleAlert className="size-4 shrink-0 text-minus" aria-hidden />
           <span className="flex-1">{count(refused, 'change')} couldn’t be saved</span>

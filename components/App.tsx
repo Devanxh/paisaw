@@ -35,7 +35,7 @@ export function App() {
   }
 
   return (
-    <div className="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
+    <div className="lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <Sidebar groups={groups} user={user} signedIn={signedIn} currentId={groupId} />
       <div className="min-w-0">
         <SyncBar />

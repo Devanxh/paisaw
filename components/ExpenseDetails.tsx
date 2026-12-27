@@ -8,7 +8,7 @@ import { dayLabel } from '@/lib/dates';
 import { nameOf, objectName } from '@/lib/people';
 import type { Expense, Group } from '@/lib/types';
 import { Avatar, CategoryTile } from './icons';
-import { Button, FormActions, Money } from './ui';
+import { BigMoney, Button, FormActions, Money } from './ui';
 import { useSave } from './useSave';
 
 const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
@@ -40,26 +40,22 @@ export function ExpenseDetails({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start gap-4">
+      <div className="flex flex-col items-center pt-1 text-center">
         <CategoryTile category={expense.category} size="large" />
-        <div className="min-w-0 flex-1">
-          <h3 className="text-lg leading-snug font-medium wrap-anywhere">{expense.description}</h3>
-          <Money
-            amount={expense.amount}
-            currency={currency}
-            className="block text-4xl leading-tight font-semibold tracking-tight"
-          />
-          <p className="mt-1 text-sm text-quiet">
+        <div className="mt-3 max-w-full">
+          <h3 className="text-quiet wrap-anywhere">{expense.description}</h3>
+          <BigMoney amount={expense.amount} currency={currency} className="mt-1 text-5xl leading-none" />
+          <p className="mt-3 text-sm text-quiet">
             {dayLabel(expense.date)} · {categoryLabel(expense.category)}
           </p>
         </div>
       </div>
 
-      <ul className="divide-y divide-line rounded-2xl border border-line">
+      <ul className="divide-y divide-line">
         {expense.shares.map(({ memberId, paid, owed }) => {
           const member = group.members.find((item) => item.id === memberId);
           return (
-            <li key={memberId} className="flex items-center gap-3 px-4 py-3">
+            <li key={memberId} className="flex items-center gap-3.5 py-3">
               {member && <Avatar member={member} />}
               <span className="min-w-0 flex-1 truncate font-medium">{nameOf(group, memberId, userId)}</span>
               <span className="shrink-0 text-end text-sm leading-relaxed">

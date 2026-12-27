@@ -75,7 +75,7 @@ export function PayerPicker(props: Props) {
         </Choice>
       ))}
       <Choice chosen={false} onClick={() => onPayer(SEVERAL)}>
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sunken text-quiet">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sunken">
           <Users className="size-4" aria-hidden />
         </span>
         <span className="flex-1">Several people</span>

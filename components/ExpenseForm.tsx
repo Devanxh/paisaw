@@ -134,7 +134,7 @@ export function ExpenseForm({ group, userId, draft, editing = false, switcher, o
   }
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="space-y-5">
+    <form noValidate onSubmit={(event) => void submit(event)} className="space-y-4">
       {switcher && (
         <GroupSwitch
           group={group}
@@ -196,14 +196,14 @@ export function ExpenseForm({ group, userId, draft, editing = false, switcher, o
 
 /** What the expense will do to your balance, before it is saved. */
 function Outcome({ shares, me, currency }: { shares: Share[]; me: string | undefined; currency: string }) {
-  if (shares.length === 0) return 'Everything else is optional.';
+  if (shares.length === 0) return null;
   const mine = shares.find((share) => share.memberId === me);
   const net = mine ? mine.paid - mine.owed : 0;
   if (net === 0) return 'This won’t change your balance.';
   return (
     <>
       {net > 0 ? 'You’ll get back ' : 'You’ll owe '}
-      <Money amount={Math.abs(net)} currency={currency} className="font-semibold text-ink" />
+      <Money amount={Math.abs(net)} currency={currency} className="font-medium text-ink" />
     </>
   );
 }

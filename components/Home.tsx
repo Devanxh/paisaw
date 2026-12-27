@@ -1,19 +1,21 @@
 'use client';
 
-import { ChevronRight, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { openGroup, openSheet } from '@/client/navigate';
-import { byLastUsed, friendBalances, latestExpenses, myBalance } from '@/lib/overview';
-import { activeMembers } from '@/lib/people';
+import { byLastUsed, type Friend, friendBalances, latestExpenses, myBalance } from '@/lib/overview';
 import type { Group, User } from '@/lib/types';
 import { AccountMenu } from './AccountMenu';
 import { AddButton, FloatingAddButton } from './AddButton';
 import { ExpenseRow } from './ExpenseRow';
 import { Avatar, GroupTile } from './icons';
 import { Overall } from './Overall';
-import { balanceColor, Button, Card, Empty, Logo, Money, SectionTitle } from './ui';
+import { balanceColor, Button, Empty, Logo, Money, rowClass, Rows, SectionTitle } from './ui';
 
 const RECENT = 5;
+
+const balanceWords = (balance: number) =>
+  balance === 0 ? 'Settled up' : balance > 0 ? 'You are owed' : 'You owe';
 
 export function Home({ groups, user, signedIn }: { groups: Group[]; user: User; signedIn: boolean }) {
   const rows = useMemo(
@@ -24,99 +26,79 @@ export function Home({ groups, user, signedIn }: { groups: Group[]; user: User; 
   const recent = useMemo(() => latestExpenses(groups, RECENT), [groups]);
 
   return (
-    <main className="mx-auto max-w-2xl px-4 pb-32 lg:max-w-5xl lg:px-8 lg:pb-12">
-      <header className="flex min-h-16 items-center justify-between lg:min-h-24">
-        <h1 className="flex items-center gap-2.5 text-lg font-semibold tracking-tight lg:text-2xl">
-          <Logo className="size-8 lg:hidden" />
-          <span className="lg:hidden">Evenly</span>
-          <span className="hidden lg:inline">Overview</span>
+    <main className="mx-auto max-w-xl px-5 pb-32 lg:max-w-5xl lg:px-10 lg:pt-12 lg:pb-16">
+      <header className="flex min-h-18 items-center justify-between lg:hidden">
+        <h1 className="flex items-center gap-2.5 text-[17px] font-medium tracking-tight">
+          <Logo className="size-7" /> Evenly
         </h1>
-        <div className="lg:hidden">
-          <AccountMenu user={user} signedIn={signedIn} />
-        </div>
-        {rows.length > 0 && <AddButton className="max-lg:hidden" />}
+        <AccountMenu user={user} signedIn={signedIn} />
       </header>
 
       {rows.length === 0 ? (
-        <Card className="mt-2">
+        <div className="pt-[12vh]">
           <Empty
-            icon={<Logo className="size-14" />}
+            icon={<Logo className="size-12" />}
             title="Start with a group"
             text="Make one for a trip, a flat or a night out, then add the people you split with."
             action={
-              <Button look="primary" onClick={() => openSheet('new-group')}>
-                <Plus className="size-5" aria-hidden /> New group
+              <Button look="primary" size="large" onClick={() => openSheet('new-group')}>
+                New group
               </Button>
             }
           />
-        </Card>
+        </div>
       ) : (
         <>
-          <Overall balances={rows} />
-          <div className="mt-8 grid gap-8 lg:grid-cols-2">
+          <div className="pt-5 lg:pt-0">
+            <Overall balances={rows} />
+            <div className="mt-7 flex gap-2 max-lg:hidden">
+              <AddButton />
+              <Button onClick={() => openSheet('new-group')}>New group</Button>
+            </div>
+          </div>
+
+          {friends.length > 0 && <Friends friends={friends} />}
+
+          <div className="mt-12 grid gap-12 lg:grid-cols-2 lg:gap-16">
             <section className="min-w-0">
               <SectionTitle
                 action={
-                  <Button look="quiet" size="small" onClick={() => openSheet('new-group')}>
-                    <Plus className="size-4" aria-hidden /> New group
+                  <Button size="small" className="lg:hidden" onClick={() => openSheet('new-group')}>
+                    <Plus className="-ml-0.5 size-4" aria-hidden /> New group
                   </Button>
                 }
               >
                 Groups
               </SectionTitle>
-              <Card className="divide-y divide-line overflow-hidden">
+              <Rows>
                 {rows.map(({ group, balance }) => (
                   <button
                     key={group.id}
                     type="button"
                     onClick={() => openGroup(group.id)}
-                    className="flex w-full items-center gap-3 px-4 py-3.5 text-start transition-colors hover:bg-sunken/60"
+                    className={`${rowClass} hover:bg-sunken`}
                   >
                     <GroupTile icon={group.icon} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{group.name}</span>
-                      <span className="block truncate text-sm text-quiet">
-                        {activeMembers(group)
-                          .map((member) => (member.userId === user.id ? 'You' : member.name))
-                          .join(', ')}
-                      </span>
+                      <span className="block truncate text-sm text-quiet">{balanceWords(balance)}</span>
                     </span>
-                    <BalanceText amount={balance} currency={group.currency} />
-                    <ChevronRight className="size-4 shrink-0 text-quiet" aria-hidden />
+                    {balance !== 0 && (
+                      <Money
+                        amount={Math.abs(balance)}
+                        currency={group.currency}
+                        className={`font-medium ${balanceColor(balance)}`}
+                      />
+                    )}
                   </button>
                 ))}
-              </Card>
+              </Rows>
             </section>
 
-            {friends.length > 0 && (
-              <section className="min-w-0">
-                <SectionTitle>People</SectionTitle>
-                <Card className="divide-y divide-line overflow-hidden">
-                  {friends.map((friend) => (
-                    <button
-                      key={friend.key}
-                      type="button"
-                      onClick={() => friend.groups[0] && openGroup(friend.groups[0].id, 'balances')}
-                      className="flex w-full items-center gap-3 px-4 py-3.5 text-start transition-colors hover:bg-sunken/60"
-                    >
-                      <Avatar member={friend.member} className="size-10" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{friend.member.name}</span>
-                        <span className="block truncate text-sm text-quiet">
-                          {friend.groups.map((group) => group.name).join(', ')}
-                        </span>
-                      </span>
-                      <BalanceText amount={friend.amount} currency={friend.currency} owedWords="owes you" />
-                    </button>
-                  ))}
-                </Card>
-              </section>
-            )}
-
             {recent.length > 0 && (
-              <section className="min-w-0 lg:col-span-2">
+              <section className="min-w-0">
                 <SectionTitle>Recent</SectionTitle>
-                <Card className="divide-y divide-line overflow-hidden">
+                <Rows>
                   {recent.map(({ group, expense }) => (
                     <ExpenseRow
                       key={expense.id}
@@ -130,7 +112,7 @@ export function Home({ groups, user, signedIn }: { groups: Group[]; user: User; 
                       }}
                     />
                   ))}
-                </Card>
+                </Rows>
               </section>
             )}
           </div>
@@ -141,14 +123,30 @@ export function Home({ groups, user, signedIn }: { groups: Group[]; user: User; 
   );
 }
 
-type BalanceTextProps = { amount: number; currency: string; owedWords?: string };
-
-function BalanceText({ amount, currency, owedWords = 'you are owed' }: BalanceTextProps) {
-  if (amount === 0) return <span className="shrink-0 text-sm text-quiet">settled up</span>;
+/** Faces with what is between you. Scrolls sideways, so it stays one line high however many there are. */
+function Friends({ friends }: { friends: Friend[] }) {
   return (
-    <span className={`shrink-0 text-end ${balanceColor(amount)}`}>
-      <span className="block text-xs">{amount > 0 ? owedWords : 'you owe'}</span>
-      <Money amount={Math.abs(amount)} currency={currency} className="font-semibold" />
-    </span>
+    <section aria-label="People" className="mt-10">
+      <ul className="no-scrollbar -mx-5 flex gap-1 overflow-x-auto px-0.5 lg:-ml-[18px] lg:px-0">
+        {friends.map(({ key, member, amount, currency, groups }) => (
+          <li key={key} className="shrink-0">
+            <button
+              type="button"
+              onClick={() => groups[0] && openGroup(groups[0].id, 'balances')}
+              className="flex w-22 flex-col items-center rounded-2xl px-1 py-2.5 transition-colors hover:bg-sunken"
+            >
+              <Avatar member={member} className="size-13 text-lg" />
+              <span className="mt-2 w-full truncate text-center text-sm font-medium">{member.name}</span>
+              <span className="text-xs text-quiet">{amount > 0 ? 'owes you' : 'you owe'}</span>
+              <Money
+                amount={Math.abs(amount)}
+                currency={currency}
+                className={`text-[13px] ${balanceColor(amount)}`}
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
