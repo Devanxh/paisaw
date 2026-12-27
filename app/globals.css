@@ -6,6 +6,7 @@
   --card: light-dark(#fcfcfa, #16171a);
   --raised: light-dark(#ffffff, #1b1c20);
   --sunken: light-dark(#e6e9e6, #212226);
+  --tab: light-dark(#ffffff, #3a3c44);
   --ink: light-dark(#171a19, #e7e8eb);
   --quiet: light-dark(#5c6460, #9b9da5);
   --line: light-dark(#dfe4df, #25262b);
@@ -24,6 +25,7 @@
   --color-card: var(--card);
   --color-raised: var(--raised);
   --color-sunken: var(--sunken);
+  --color-tab: var(--tab);
   --color-ink: var(--ink);
   --color-quiet: var(--quiet);
   --color-line: var(--line);
@@ -54,6 +56,14 @@
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+  select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808680' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+    text-overflow: ellipsis;
   }
   /* Below 16px, iPhones zoom the page when a field is tapped. */
   input,

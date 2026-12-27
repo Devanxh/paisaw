@@ -7,9 +7,9 @@ import { closeSheet } from '@/client/navigate';
 import { transfers } from '@/lib/balances';
 import { today } from '@/lib/draft';
 import { currencyDigits, currencySymbol, parseDecimal, toDecimal } from '@/lib/money';
-import { findMe, nameOf, objectName } from '@/lib/people';
+import { findMe, nameOf } from '@/lib/people';
 import type { Expense, Group } from '@/lib/types';
-import { Button, Field, fieldClass, Problem } from './ui';
+import { Button, Field, fieldClass, FormActions, selectClass } from './ui';
 import { useSave } from './useSave';
 
 type Props = { group: Group; userId: string; from?: string; to?: string; payment?: Expense };
@@ -89,7 +89,7 @@ export function SettleForm({ group, userId, from, to, payment }: Props) {
       {!start && <p className="text-quiet">Everyone is settled up, but you can still record a payment.</p>}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Who paid">
-          <select value={payer} onChange={(event) => setPayer(event.target.value)} className={fieldClass}>
+          <select value={payer} onChange={(event) => setPayer(event.target.value)} className={selectClass}>
             {people.map((member) => (
               <option key={member.id} value={member.id}>
                 {nameOf(group, member.id, userId)}
@@ -101,11 +101,11 @@ export function SettleForm({ group, userId, from, to, payment }: Props) {
           <select
             value={receiver}
             onChange={(event) => setReceiver(event.target.value)}
-            className={fieldClass}
+            className={selectClass}
           >
             {people.map((member) => (
               <option key={member.id} value={member.id}>
-                {objectName(group, member.id, userId)}
+                {nameOf(group, member.id, userId)}
               </option>
             ))}
           </select>
@@ -134,8 +134,7 @@ export function SettleForm({ group, userId, from, to, payment }: Props) {
         </Field>
       </div>
       <p className="text-sm text-quiet">This records the payment. Send the money yourself, by UPI or cash.</p>
-      {error && <Problem>{error}</Problem>}
-      <div className="flex gap-3">
+      <FormActions error={error}>
         {payment && (
           <Button look="danger" disabled={saving} onClick={() => void remove()}>
             <Trash2 className="size-4" aria-hidden /> Delete
@@ -144,7 +143,7 @@ export function SettleForm({ group, userId, from, to, payment }: Props) {
         <Button look="primary" type="submit" disabled={saving} className="flex-1">
           {payment ? 'Save changes' : 'Record payment'}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

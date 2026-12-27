@@ -8,7 +8,7 @@ import { CATEGORIES, categoryLabel } from '@/lib/categories';
 import { findMe, objectName, payerText } from '@/lib/people';
 import type { Expense, Group } from '@/lib/types';
 import { CategoryIcon } from './CategoryIcon';
-import { balanceColor, Card, Empty, fieldClass, Money } from './ui';
+import { balanceColor, Card, Empty, fieldClass, Money, selectClass } from './ui';
 
 const monthName = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayName = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -85,7 +85,7 @@ export function ExpenseList({ group, userId }: { group: Group; userId: string })
             aria-label="Category"
             value={category}
             onChange={(event) => setCategory(event.target.value)}
-            className={`${fieldClass} max-w-44`}
+            className={`${selectClass} max-w-44`}
           >
             <option value="">All categories</option>
             {CATEGORIES.filter((item) => used.has(item.id)).map((item) => (

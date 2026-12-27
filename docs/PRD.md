@@ -138,9 +138,13 @@ the old link.
 
 ## 7. Done when
 
-- [ ] Two people with separate accounts share a group and see the same balances.
-- [ ] All five split methods and several payers save, reopen and edit correctly.
-- [ ] An expense added offline survives a reload, syncs once, and is not duplicated.
-- [ ] Editing an expense someone else changed does not overwrite theirs.
-- [ ] Someone outside a group can't read or change it.
-- [ ] It is comfortable to use on a phone, in light and dark.
+Checked on 28 December 2026 in a real browser with two people, a production build and a Postgres server.
+The login was a stand-in, because Clerk's keys weren't set up yet.
+
+- [x] Two people with separate accounts share a group and see the same balances.
+- [x] All five split methods and several payers save, reopen and edit correctly.
+- [x] An expense added offline survives a reload, syncs once, and is not duplicated.
+- [x] Editing an expense someone else changed does not overwrite theirs.
+- [x] Someone outside a group can't read or change it.
+- [ ] Google login through Clerk works, on a computer and on a phone.
+- [ ] It is comfortable to use on real phones, in light and dark, installed to the home screen.

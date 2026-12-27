@@ -103,7 +103,7 @@ export function SplitEditor(props: Props) {
                   />
                 </span>
               )}
-              {method !== 'exact' && amount > 0 && (
+              {method !== 'exact' && owed.size > 0 && amount > 0 && (
                 <Money
                   amount={owed.get(member.id) ?? 0}
                   currency={group.currency}

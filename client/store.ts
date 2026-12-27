@@ -77,8 +77,18 @@ function readSavedUser(): User | null {
   }
 }
 
-/** Shows what this device already has. With no userId, uses whoever was signed in last. */
-export async function openStore(userId?: string): Promise<void> {
+let opening: Promise<void> = Promise.resolve();
+
+/**
+ * Shows what this device already has. With no userId, uses whoever was signed in last. Calls run in
+ * order, so a slow first one can't put the last person's data over the current person's.
+ */
+export function openStore(userId?: string): Promise<void> {
+  opening = opening.catch(() => {}).then(() => open(userId));
+  return opening;
+}
+
+async function open(userId?: string): Promise<void> {
   const saved = readSavedUser();
   const id = userId ?? saved?.id;
   if (!id || state.user?.id === id) return;

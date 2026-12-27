@@ -5,7 +5,7 @@ import { showNewGroup } from '@/client/navigate';
 import { CURRENCIES } from '@/lib/money';
 import type { OpInput } from '@/lib/ops';
 import { GroupFields } from './GroupFields';
-import { Button, Field, fieldClass, Problem } from './ui';
+import { Button, Field, fieldClass, Problem, selectClass } from './ui';
 import { useSave } from './useSave';
 
 const currencyNames = new Intl.DisplayNames('en-IN', { type: 'currency' });
@@ -57,7 +57,7 @@ export function NewGroup() {
         <select
           value={currency}
           onChange={(event) => setCurrency(CURRENCIES.find((item) => item === event.target.value) ?? 'INR')}
-          className={fieldClass}
+          className={selectClass}
         >
           {CURRENCIES.map((code) => (
             <option key={code} value={code}>

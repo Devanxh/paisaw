@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowLeft, Plus, Settings } from 'lucide-react';
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { goHome, openSheet, setTab } from '@/client/navigate';
 import { netBalances } from '@/lib/balances';
 import { activeMembers, findMe } from '@/lib/people';
@@ -17,7 +17,10 @@ const TABS = [
   { value: 'totals', label: 'Totals' },
 ] as const;
 
-export function GroupView({ group, userId, tab }: { group: Group; userId: string; tab: string | null }) {
+type Props = { group: Group; userId: string; tab: string | null };
+
+/** Memoised so that opening a sheet doesn't redraw a long list behind it. */
+export const GroupView = memo(function GroupView({ group, userId, tab }: Props) {
   const current = TABS.find((item) => item.value === tab)?.value ?? 'expenses';
   const me = findMe(group, userId);
   const balance = useMemo(() => netBalances(group).get(me?.id ?? '') ?? 0, [group, me?.id]);
@@ -77,4 +80,4 @@ export function GroupView({ group, userId, tab }: { group: Group; userId: string
       </div>
     </main>
   );
-}
+});

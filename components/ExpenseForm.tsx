@@ -12,7 +12,7 @@ import { nameOf } from '@/lib/people';
 import { buildShares, RuleError } from '@/lib/split';
 import type { Expense, Group, SplitMethod } from '@/lib/types';
 import { SplitEditor } from './SplitEditor';
-import { Button, Field, fieldClass, Problem } from './ui';
+import { Button, Field, fieldClass, FormActions, selectClass } from './ui';
 import { useSave } from './useSave';
 
 type Props = { group: Group; userId: string; draft: Draft; saved?: Expense; onSaved: () => void };
@@ -143,7 +143,7 @@ export function ExpenseForm({ group, userId, draft, saved, onSaved }: Props) {
           <select
             value={category}
             onChange={(event) => setChosenCategory(event.target.value)}
-            className={fieldClass}
+            className={selectClass}
           >
             {CATEGORIES.map((item) => (
               <option key={item.id} value={item.id}>
@@ -164,7 +164,7 @@ export function ExpenseForm({ group, userId, draft, saved, onSaved }: Props) {
       </div>
 
       <Field label="Paid by">
-        <select value={payer} onChange={(event) => setPayer(event.target.value)} className={fieldClass}>
+        <select value={payer} onChange={(event) => setPayer(event.target.value)} className={selectClass}>
           {people.map((member) => (
             <option key={member.id} value={member.id}>
               {nameOf(group, member.id, userId)}
@@ -227,8 +227,7 @@ export function ExpenseForm({ group, userId, draft, saved, onSaved }: Props) {
           )}
         </p>
       )}
-      {error && <Problem>{error}</Problem>}
-      <div className="flex gap-3">
+      <FormActions error={error}>
         {saved && (
           <Button look="danger" disabled={saving} onClick={() => void remove()}>
             <Trash2 className="size-4" aria-hidden /> Delete
@@ -237,7 +236,7 @@ export function ExpenseForm({ group, userId, draft, saved, onSaved }: Props) {
         <Button look="primary" type="submit" disabled={saving} className="flex-1">
           {saved ? 'Save changes' : 'Add expense'}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

@@ -47,6 +47,9 @@ export function IconButton({ label, className, ...props }: ComponentProps<'butto
 export const fieldClass =
   'min-h-11 w-full min-w-0 rounded-xl border border-edge bg-raised px-3 text-ink placeholder:text-quiet/70';
 
+/** Fields with an arrow at the end need room for it. */
+export const selectClass = `${fieldClass} pr-9`;
+
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block min-w-0">
@@ -74,7 +77,7 @@ export function Segmented<Value extends string>({ label, options, value, onChang
           onClick={() => onChange(option.value)}
           className={cx(
             'min-h-9 min-w-0 flex-1 rounded-lg px-1 text-[13px] font-medium transition sm:text-sm',
-            option.value === value ? 'bg-raised text-ink shadow-sm' : 'text-quiet hover:text-ink',
+            option.value === value ? 'bg-tab text-ink shadow-sm' : 'text-quiet hover:text-ink',
           )}
         >
           {option.label}
@@ -171,5 +174,15 @@ export function Loading() {
       <div className="mt-6 h-18 rounded-2xl bg-sunken" />
       <div className="mt-3 h-18 rounded-2xl bg-sunken" />
     </main>
+  );
+}
+
+/** Keeps a form's buttons in reach at the bottom of the sheet, however long the form is. */
+export function FormActions({ error, children }: { error: string | null; children: ReactNode }) {
+  return (
+    <div className="sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] -mx-5 -mb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 border-t border-line bg-card px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      {error && <Problem>{error}</Problem>}
+      <div className="flex gap-3">{children}</div>
+    </div>
   );
 }
