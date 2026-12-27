@@ -6,7 +6,7 @@ import { openSheet } from '@/client/navigate';
 import { findMe, objectName, payerText } from '@/lib/people';
 import type { Expense, Group } from '@/lib/types';
 import { CategoryTile, PaymentTile } from './icons';
-import { Money, rowClass } from './ui';
+import { balanceColor, Money, rowClass } from './ui';
 
 type Props = {
   expense: Expense;
@@ -51,9 +51,9 @@ export const ExpenseRow = memo(function ExpenseRow(props: Props) {
         </span>
       </span>
       <span className="shrink-0 text-end">
-        <Money amount={expense.amount} currency={group.currency} className="block font-medium" />
+        <Money amount={expense.amount} currency={group.currency} className="block font-semibold" />
         {!payment && (
-          <span className={`block text-sm ${net > 0 ? 'text-plus' : 'text-quiet'}`}>
+          <span className={`block text-sm ${balanceColor(net)}`}>
             {net === 0 ? (
               mine ? (
                 'even'

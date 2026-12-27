@@ -2,9 +2,10 @@
 
 import { Drawer } from '@base-ui/react/drawer';
 import { X } from 'lucide-react';
-import { memo, type ReactNode, useRef, useSyncExternalStore } from 'react';
+import { memo, type ReactNode, useRef } from 'react';
 import { closeSheet } from '@/client/navigate';
 import { IconButton } from './ui';
+import { useMedia } from './useMedia';
 
 /** While a sheet slides away, it keeps showing what it had, even if that was just deleted. */
 const Frozen = memo(
@@ -12,24 +13,12 @@ const Frozen = memo(
   (_before, after) => after.closing,
 );
 
-const WIDE = '(min-width: 640px)';
-
-function subscribe(listener: () => void) {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener('change', listener);
-  return () => query.removeEventListener('change', listener);
-}
-
 type Props = { open: boolean; name: string; title: string; children: ReactNode };
 
 /** Slides up from the bottom on phones, where it can be swiped away. A centred dialog elsewhere. */
 export function Sheet({ open, name, title, children }: Props) {
   const popup = useRef<HTMLDivElement>(null);
-  const wide = useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(WIDE).matches,
-    () => false,
-  );
+  const wide = useMedia('(min-width: 640px)');
   return (
     <Drawer.Root open={open} onOpenChange={(next) => !next && closeSheet()} swipeDirection="down">
       <Drawer.VirtualKeyboardProvider>

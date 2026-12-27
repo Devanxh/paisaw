@@ -7,7 +7,7 @@ import { byLastUsed, myBalance } from '@/lib/overview';
 import type { Group, User } from '@/lib/types';
 import { AccountMenu } from './AccountMenu';
 import { GroupTile } from './icons';
-import { IconButton, Logo, Money } from './ui';
+import { balanceColor, IconButton, Logo, Money } from './ui';
 
 type Props = { groups: Group[]; user: User; signedIn: boolean; currentId: string | null };
 
@@ -15,12 +15,12 @@ type Props = { groups: Group[]; user: User; signedIn: boolean; currentId: string
 export const Sidebar = memo(function Sidebar({ groups, user, signedIn, currentId }: Props) {
   return (
     <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-side px-3 py-5 lg:flex">
-      <p className="flex items-center gap-2.5 px-2.5 text-[17px] font-medium tracking-tight">
+      <p className="flex items-center gap-2.5 px-2.5 text-[17px] font-semibold tracking-tight">
         <Logo className="size-7" /> Evenly
       </p>
       <nav aria-label="Main" className="mt-7 flex min-h-0 flex-1 flex-col">
         <Item current={currentId === null} onClick={goHome}>
-          <House className="size-4 shrink-0" strokeWidth={1.75} aria-hidden /> Home
+          <House className="mx-1 size-5 shrink-0" aria-hidden /> Home
         </Item>
         <div className="mt-6 flex items-center justify-between pl-2.5">
           <h2 className="text-[13px] text-quiet">Groups</h2>
@@ -33,12 +33,12 @@ export const Sidebar = memo(function Sidebar({ groups, user, signedIn, currentId
             const balance = myBalance(group, user.id);
             return (
               <Item key={group.id} current={group.id === currentId} onClick={() => openGroup(group.id)}>
-                <GroupTile icon={group.icon} size="small" className="-mx-2 bg-transparent" />
+                <GroupTile icon={group.icon} size="small" />
                 <span className="min-w-0 flex-1 truncate">{group.name}</span>
                 {balance !== 0 && (
                   <span
                     title={balance > 0 ? 'You are owed' : 'You owe'}
-                    className={`text-[13px] ${balance > 0 ? 'text-plus' : 'text-quiet'}`}
+                    className={`text-[13px] ${balanceColor(balance)}`}
                   >
                     {balance > 0 && '+'}
                     <Money amount={balance} currency={group.currency} />
@@ -68,7 +68,7 @@ function Item({
       type="button"
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
-      className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-start text-sm transition-colors hover:bg-sunken aria-[current=page]:bg-sunken aria-[current=page]:font-medium"
+      className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-start text-sm transition-colors hover:bg-sunken aria-[current=page]:bg-sunken aria-[current=page]:font-semibold"
     >
       {children}
     </button>

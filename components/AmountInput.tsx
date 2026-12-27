@@ -19,7 +19,7 @@ function sizeFor(length: number): string {
 export function AmountInput({ currency, value, onChange, ...props }: Props) {
   return (
     <span
-      className={`flex items-start justify-center font-medium tracking-[-0.045em] tabular-nums ${sizeFor(value.length)}`}
+      className={`flex items-start justify-center font-semibold tracking-[-0.045em] tabular-nums ${sizeFor(value.length)}`}
     >
       <span aria-hidden className={`mt-[0.25em] mr-1 text-[0.45em] ${value ? '' : 'text-quiet'}`}>
         {currencySymbol(currency)}

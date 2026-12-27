@@ -2,151 +2,127 @@
 
 import { Plus } from 'lucide-react';
 import { useMemo } from 'react';
-import { openGroup, openSheet } from '@/client/navigate';
-import { byLastUsed, type Friend, friendBalances, latestExpenses, myBalance } from '@/lib/overview';
+import { openExpense, openSheet } from '@/client/navigate';
+import { mainCurrency } from '@/lib/insights';
+import { byLastUsed, friendBalances, latestExpenses, myBalance } from '@/lib/overview';
 import type { Group, User } from '@/lib/types';
 import { AccountMenu } from './AccountMenu';
-import { AddButton, FloatingAddButton } from './AddButton';
+import { FloatingAddButton } from './AddButton';
+import { AddExpense } from './AddExpense';
+import { BalanceCard } from './BalanceCard';
 import { ExpenseRow } from './ExpenseRow';
-import { Avatar, GroupTile } from './icons';
-import { Overall } from './Overall';
-import { balanceColor, Button, Empty, Logo, Money, rowClass, Rows, SectionTitle } from './ui';
+import { GroupStrip } from './GroupStrip';
+import { NewGroup } from './NewGroup';
+import { PeopleCard } from './PeopleCard';
+import { RepeatingCard } from './RepeatingCard';
+import { Scale } from './Scale';
+import { SpendingCard } from './SpendingCard';
+import { Button, Card, Logo, Rows } from './ui';
+import { useMedia } from './useMedia';
 
-const RECENT = 5;
-
-const balanceWords = (balance: number) =>
-  balance === 0 ? 'Settled up' : balance > 0 ? 'You are owed' : 'You owe';
+const RECENT = 8;
 
 export function Home({ groups, user, signedIn }: { groups: Group[]; user: User; signedIn: boolean }) {
+  const wide = useMedia('(min-width: 1024px)');
   const rows = useMemo(
     () => byLastUsed(groups).map((group) => ({ group, balance: myBalance(group, user.id) })),
     [groups, user.id],
   );
   const friends = useMemo(() => friendBalances(groups, user.id), [groups, user.id]);
   const recent = useMemo(() => latestExpenses(groups, RECENT), [groups]);
+  const currency = useMemo(() => mainCurrency(groups), [groups]);
+  const latest = rows[0]?.group;
 
   return (
-    <main className="mx-auto max-w-xl px-5 pb-32 lg:max-w-5xl lg:px-10 lg:pt-12 lg:pb-16">
-      <header className="flex min-h-18 items-center justify-between lg:hidden">
-        <h1 className="flex items-center gap-2.5 text-[17px] font-medium tracking-tight">
-          <Logo className="size-7" /> Evenly
+    <main className="mx-auto max-w-xl px-4 pb-32 lg:max-w-7xl lg:px-6 lg:pb-8">
+      <header className="flex min-h-16 items-center gap-2.5 lg:min-h-20">
+        <Logo className="size-8 lg:hidden" />
+        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight lg:text-2xl">
+          <span className="lg:hidden">Evenly</span>
+          <span className="max-lg:hidden">Hi, {user.name.split(' ')[0]}</span>
         </h1>
-        <AccountMenu user={user} signedIn={signedIn} />
+        {latest && (
+          <Button className="max-lg:hidden" onClick={() => openSheet('new-group')}>
+            <Plus className="-ml-1 size-4" aria-hidden /> New group
+          </Button>
+        )}
+        <div className="lg:hidden">
+          <AccountMenu user={user} signedIn={signedIn} />
+        </div>
       </header>
 
-      {rows.length === 0 ? (
-        <div className="pt-[12vh]">
-          <Empty
-            icon={<Logo className="size-12" />}
-            title="Start with a group"
-            text="Make one for a trip, a flat or a night out, then add the people you split with."
-            action={
-              <Button look="primary" size="large" onClick={() => openSheet('new-group')}>
-                New group
-              </Button>
-            }
-          />
-        </div>
-      ) : (
-        <>
-          <div className="pt-5 lg:pt-0">
-            <Overall balances={rows} />
-            <div className="mt-7 flex gap-2 max-lg:hidden">
-              <AddButton />
-              <Button onClick={() => openSheet('new-group')}>New group</Button>
+      {latest ? (
+        // On wide screens these are two columns. On phones the wrappers vanish and `order` sorts the cards.
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+            <div className="max-lg:-order-2">
+              <BalanceCard friends={friends} currency={currency} />
+            </div>
+            <SpendingCard groups={groups} userId={user.id} currency={currency} />
+            <div className="flex flex-col gap-4 max-lg:order-1 lg:flex-1 [&>:last-child]:flex-1">
+              <PeopleCard friends={friends} userId={user.id} />
+              <RepeatingCard groups={groups} />
             </div>
           </div>
-
-          {friends.length > 0 && <Friends friends={friends} />}
-
-          <div className="mt-12 grid gap-12 lg:grid-cols-2 lg:gap-16">
-            <section className="min-w-0">
-              <SectionTitle
-                action={
-                  <Button size="small" className="lg:hidden" onClick={() => openSheet('new-group')}>
-                    <Plus className="-ml-0.5 size-4" aria-hidden /> New group
-                  </Button>
-                }
-              >
-                Groups
-              </SectionTitle>
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+            {wide && (
+              <Card title="Add an expense">
+                <AddExpense
+                  groups={rows.map((row) => row.group)}
+                  group={latest}
+                  userId={user.id}
+                  canSwitch
+                  inCard
+                />
+              </Card>
+            )}
+            <GroupStrip rows={rows} />
+            <Card title="Recent" className="max-lg:order-2 lg:flex-1">
+              {recent.length === 0 && <p className="text-quiet">Expenses you add show up here.</p>}
               <Rows>
-                {rows.map(({ group, balance }) => (
-                  <button
-                    key={group.id}
-                    type="button"
-                    onClick={() => openGroup(group.id)}
-                    className={`${rowClass} hover:bg-sunken`}
-                  >
-                    <GroupTile icon={group.icon} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{group.name}</span>
-                      <span className="block truncate text-sm text-quiet">{balanceWords(balance)}</span>
-                    </span>
-                    {balance !== 0 && (
-                      <Money
-                        amount={Math.abs(balance)}
-                        currency={group.currency}
-                        className={`font-medium ${balanceColor(balance)}`}
-                      />
-                    )}
-                  </button>
+                {recent.map(({ group, expense }) => (
+                  <ExpenseRow
+                    key={expense.id}
+                    expense={expense}
+                    group={group}
+                    userId={user.id}
+                    showGroup
+                    onOpen={() => openExpense(group.id, expense.id)}
+                  />
                 ))}
               </Rows>
-            </section>
-
-            {recent.length > 0 && (
-              <section className="min-w-0">
-                <SectionTitle>Recent</SectionTitle>
-                <Rows>
-                  {recent.map(({ group, expense }) => (
-                    <ExpenseRow
-                      key={expense.id}
-                      expense={expense}
-                      group={group}
-                      userId={user.id}
-                      showGroup
-                      onOpen={() => {
-                        openGroup(group.id);
-                        openSheet(`expense.${expense.id}`);
-                      }}
-                    />
-                  ))}
-                </Rows>
-              </section>
-            )}
+            </Card>
           </div>
           <FloatingAddButton />
-        </>
+        </div>
+      ) : (
+        <Welcome userId={user.id} wide={wide} />
       )}
     </main>
   );
 }
 
-/** Faces with what is between you. Scrolls sideways, so it stays one line high however many there are. */
-function Friends({ friends }: { friends: Friend[] }) {
+/** Before the first group. Wide screens have room for the form itself. */
+function Welcome({ userId, wide }: { userId: string; wide: boolean }) {
   return (
-    <section aria-label="People" className="mt-10">
-      <ul className="no-scrollbar -mx-5 flex gap-1 overflow-x-auto px-0.5 lg:-ml-[18px] lg:px-0">
-        {friends.map(({ key, member, amount, currency, groups }) => (
-          <li key={key} className="shrink-0">
-            <button
-              type="button"
-              onClick={() => groups[0] && openGroup(groups[0].id, 'balances')}
-              className="flex w-22 flex-col items-center rounded-2xl px-1 py-2.5 transition-colors hover:bg-sunken"
-            >
-              <Avatar member={member} className="size-13 text-lg" />
-              <span className="mt-2 w-full truncate text-center text-sm font-medium">{member.name}</span>
-              <span className="text-xs text-quiet">{amount > 0 ? 'owes you' : 'you owe'}</span>
-              <Money
-                amount={Math.abs(amount)}
-                currency={currency}
-                className={`text-[13px] ${balanceColor(amount)}`}
-              />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]">
+      <section className="flex flex-col items-center justify-center gap-6 rounded-[1.75rem] bg-brand px-6 py-14 text-center text-white">
+        <Scale friends={[]} />
+        <div>
+          <h2 className="text-3xl font-semibold tracking-tight">Start with a group</h2>
+          <p className="mx-auto mt-2 max-w-sm text-pretty text-white/90">
+            Make one for a trip, a flat or a night out, then add the people you split with.
+          </p>
+        </div>
+        <Button look="light" size="large" className="lg:hidden" onClick={() => openSheet('new-group')}>
+          New group
+        </Button>
+      </section>
+      {wide && (
+        <Card title="New group">
+          <NewGroup groups={[]} userId={userId} inCard />
+        </Card>
+      )}
+    </div>
   );
 }

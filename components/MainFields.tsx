@@ -1,6 +1,6 @@
 'use client';
 
-import type { RefObject } from 'react';
+import { type RefObject, useId } from 'react';
 import type { Suggestion } from '@/lib/overview';
 import { AmountInput } from './AmountInput';
 import { CategoryTile } from './icons';
@@ -25,22 +25,24 @@ type Props = {
 export function MainFields(props: Props) {
   const { currency, amountRef, itemRef, amountText, onAmount, description, onDescription } = props;
   const { category, errors, suggestions, onSuggestion, startHere } = props;
+  // The form can be on the page and in a sheet at the same time.
+  const id = useId();
 
   return (
     <div>
-      <div className="rounded-3xl bg-sunken has-aria-invalid:outline-2 has-aria-invalid:outline-minus">
-        <div className="px-4 pt-5 pb-3 text-center">
-          <label htmlFor="amount" className="text-sm text-quiet">
+      <div className="rounded-2xl bg-sunken has-aria-invalid:outline-2 has-aria-invalid:outline-minus">
+        <div className="px-4 pt-4 pb-2 text-center">
+          <label htmlFor={`${id}amount`} className="text-sm text-quiet">
             Amount
           </label>
           <AmountInput
-            id="amount"
+            id={`${id}amount`}
             ref={amountRef}
             data-focus={startHere || undefined}
             currency={currency}
             enterKeyHint="next"
             aria-invalid={errors.amount ? true : undefined}
-            aria-describedby={errors.amount ? 'amount-error' : undefined}
+            aria-describedby={errors.amount ? `${id}amount-error` : undefined}
             value={amountText}
             onChange={onAmount}
             onKeyDown={(event) => {
@@ -49,17 +51,17 @@ export function MainFields(props: Props) {
               itemRef.current?.focus();
             }}
           />
-          {errors.amount && <FieldError id="amount-error">{errors.amount}</FieldError>}
+          {errors.amount && <FieldError id={`${id}amount-error`}>{errors.amount}</FieldError>}
         </div>
         <div className="mx-4 border-t border-line" />
-        <div className="flex items-center gap-3 p-4">
-          <CategoryTile category={category} className="bg-raised" />
+        <div className="flex items-center gap-3 px-4 py-3.5">
+          <CategoryTile category={category} />
           <div className="min-w-0 flex-1">
-            <label htmlFor="item" className="block text-sm text-quiet">
+            <label htmlFor={`${id}item`} className="block text-sm text-quiet">
               What was it for?
             </label>
             <input
-              id="item"
+              id={`${id}item`}
               ref={itemRef}
               enterKeyHint="done"
               autoComplete="off"
@@ -67,12 +69,12 @@ export function MainFields(props: Props) {
               placeholder="Dinner, taxi, rent"
               aria-required
               aria-invalid={errors.item ? true : undefined}
-              aria-describedby={errors.item ? 'item-error' : undefined}
+              aria-describedby={errors.item ? `${id}item-error` : undefined}
               value={description}
               onChange={(event) => onDescription(event.target.value)}
-              className="amount w-full bg-transparent text-lg font-medium outline-none placeholder:font-normal placeholder:text-quiet"
+              className="amount w-full bg-transparent text-lg font-semibold outline-none placeholder:font-normal placeholder:text-quiet"
             />
-            {errors.item && <FieldError id="item-error">{errors.item}</FieldError>}
+            {errors.item && <FieldError id={`${id}item-error`}>{errors.item}</FieldError>}
           </div>
         </div>
       </div>

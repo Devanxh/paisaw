@@ -6,7 +6,7 @@ import { netBalances, type Transfer, transfers } from '@/lib/balances';
 import { findMe, nameOf, objectName } from '@/lib/people';
 import type { Group } from '@/lib/types';
 import { Avatar } from './icons';
-import { balanceColor, Button, Money, SectionTitle } from './ui';
+import { balanceColor, Button, Card, Money } from './ui';
 
 type Props = { group: Group; userId: string };
 
@@ -21,32 +21,31 @@ export function Balances({ group, userId }: Props) {
     .toSorted((a, b) => (net.get(b.id) ?? 0) - (net.get(a.id) ?? 0));
 
   return (
-    <>
-      <SectionTitle>Who pays whom</SectionTitle>
-      {plan.length === 0 ? (
-        <p className="text-quiet">Everyone is settled up.</p>
-      ) : (
-        <>
-          <ul className="divide-y divide-line">
-            {ordered.map((item) => (
-              <Payment key={`${item.from}${item.to}`} group={group} userId={userId} me={me} item={item} />
-            ))}
-          </ul>
-          <p className="mt-2 text-sm text-pretty text-quiet">
-            {group.simplify
-              ? 'Simplified to the fewest payments.'
-              : 'Shown as each expense was split. You can simplify debts in settings.'}
-          </p>
-        </>
-      )}
-
-      <div className="mt-10">
-        <SectionTitle>Each person</SectionTitle>
+    <div className="space-y-4">
+      <Card title="Who pays whom">
+        {plan.length === 0 ? (
+          <p className="text-quiet">Everyone is settled up.</p>
+        ) : (
+          <>
+            <ul className="divide-y divide-line">
+              {ordered.map((item) => (
+                <Payment key={`${item.from}${item.to}`} group={group} userId={userId} me={me} item={item} />
+              ))}
+            </ul>
+            <p className="mt-2 text-sm text-pretty text-quiet">
+              {group.simplify
+                ? 'Simplified to the fewest payments.'
+                : 'Shown as each expense was split. You can simplify debts in settings.'}
+            </p>
+          </>
+        )}
+      </Card>
+      <Card title="Each person">
         <ul>
           {people.map((member) => {
             const amount = net.get(member.id) ?? 0;
             return (
-              <li key={member.id} className="flex min-h-11 items-center justify-between gap-3">
+              <li key={member.id} className="flex min-h-10 items-center justify-between gap-3">
                 <span className="min-w-0 truncate">{nameOf(group, member.id, userId)}</span>
                 <span className="shrink-0 text-sm text-quiet">
                   {amount === 0 ? 'settled up' : amount > 0 ? 'gets ' : 'owes '}
@@ -62,8 +61,8 @@ export function Balances({ group, userId }: Props) {
             );
           })}
         </ul>
-      </div>
-    </>
+      </Card>
+    </div>
   );
 }
 
@@ -81,7 +80,7 @@ function Payment({ group, userId, me, item }: Props & { me: string | undefined; 
         <Money
           amount={amount}
           currency={group.currency}
-          className={`font-medium ${to === me ? 'text-plus' : ''}`}
+          className={`font-medium ${to === me ? 'text-plus' : from === me ? 'text-owe' : ''}`}
         />
       </p>
       <Button

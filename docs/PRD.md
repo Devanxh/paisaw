@@ -48,9 +48,14 @@ Splitwise, and everyone agrees with the final numbers.
 
 ### Balances: the final difference
 
-- **Home:** one figure at the top, "You are owed ₹2,450" or "You owe ₹800", then each group with your
-  balance in it. Different currencies are listed separately, never added together. Below that, what each
-  person owes you over all groups, and the latest expenses.
+- **Home** is a dashboard. The two main things come first: the difference ("You are owed ₹2,450"), drawn as a
+  scale that tips to the side with more money, and on wide screens a form that adds an expense without leaving
+  the page. Phones open the same form from a floating button.
+- Around them: your spending over six months and what it went on, each person with a Settle or Pay button,
+  what repeats next, and the latest expenses. Phones also show the groups, which wide screens have in the
+  sidebar.
+- Different currencies are listed separately, never added together. The spending chart uses the currency most
+  of your expenses are in.
 - **Group:** your balance at the top, then who pays whom.
 - **Simplify debts**, on by default and set per group: fewer payments, same totals. If A owes B ₹20 and
   B owes C ₹20, A pays C ₹20.
@@ -74,8 +79,12 @@ Splitwise, and everyone agrees with the final numbers.
 
 ### Look
 
-- Plain pages, thin lines and one large figure per screen, modelled on Mercury and Family.
-- Black is the main action. Green is money coming to you. Red is only for problems and deleting.
+- Cards on a quiet page, with one strong violet for the balance and the main button. Each group's balance card
+  has the group's own colour.
+- Green is money coming to you, orange is money you owe, and red is only for problems and deleting. Words say
+  the same as the colour.
+- Categories share five colours, checked for colour blindness, used the same in icons and charts.
+- It has to look full with one friend and four expenses, not only with a year of data.
 - Phones get a floating Add button and sheets that swipe away. Wide screens get a sidebar with all groups,
   and who pays whom next to the expenses.
 

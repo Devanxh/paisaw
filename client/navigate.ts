@@ -46,6 +46,12 @@ export function openSheet(sheet: string): void {
   window.history.pushState(null, '', url);
 }
 
+/** From home, where the expense's group isn't open yet. */
+export function openExpense(groupId: string, expenseId: string): void {
+  openGroup(groupId);
+  openSheet(`expense.${expenseId}`);
+}
+
 export function closeSheet(): void {
   if (!new URLSearchParams(window.location.search).has('sheet')) return;
   if (sheetsOpened > 0) {

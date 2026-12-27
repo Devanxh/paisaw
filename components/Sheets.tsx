@@ -70,6 +70,12 @@ function useContent(sheet: string, { groups, group, user }: Omit<Props, 'sheet'>
     const body = <AddExpense groups={groups} group={target} userId={user.id} canSwitch={!group} />;
     return { title: 'Add expense', body };
   }
+  if (name === 'repeat' && target) {
+    const body = (
+      <AddExpense groups={groups} group={target} userId={user.id} canSwitch={!group} repeat="month" />
+    );
+    return { title: 'Repeating expense', body };
+  }
 
   const me = group && findMe(group, user.id);
   if (group && me) {

@@ -1,17 +1,20 @@
 'use client';
 
-import { ArrowLeft, Settings } from 'lucide-react';
+import { ArrowLeft, Plus, Settings } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { goHome, openSheet, setTab } from '@/client/navigate';
-import { myBalance } from '@/lib/overview';
+import { groupHue } from '@/lib/look';
+import { friendBalances } from '@/lib/overview';
 import { activeMembers, findMe } from '@/lib/people';
 import type { Group } from '@/lib/types';
-import { AddButton, FloatingAddButton } from './AddButton';
+import { FloatingAddButton } from './AddButton';
+import { BalanceCard } from './BalanceCard';
 import { Balances } from './Balances';
 import { ExpenseList } from './ExpenseList';
-import { AvatarStack } from './icons';
+import { AvatarStack, GroupTile } from './icons';
+import { SpendingCard } from './SpendingCard';
 import { Totals } from './Totals';
-import { BigMoney, Button, IconButton, Tabs } from './ui';
+import { Button, IconButton, Segmented } from './ui';
 
 const TABS = [
   { value: 'expenses', label: 'Expenses' },
@@ -25,67 +28,58 @@ type Props = { group: Group; userId: string; tab: string | null };
 export const GroupView = memo(function GroupView({ group, userId, tab }: Props) {
   const current = TABS.find((item) => item.value === tab)?.value ?? 'expenses';
   const me = findMe(group, userId);
-  const balance = useMemo(() => myBalance(group, userId), [group, userId]);
+  const friends = useMemo(() => friendBalances([group], userId), [group, userId]);
+  const groups = useMemo(() => [group], [group]);
   const people = activeMembers(group);
 
   return (
-    <main className="mx-auto max-w-xl px-5 pb-32 lg:max-w-2xl lg:px-10 lg:pt-10 lg:pb-16 xl:max-w-6xl">
-      <header className="flex min-h-18 items-center gap-1 lg:min-h-11">
-        <IconButton label="All groups" onClick={goHome} className="-ml-3 lg:hidden">
+    <main className="mx-auto max-w-xl px-4 pb-32 lg:max-w-7xl lg:px-6 lg:pb-8">
+      <header className="flex min-h-16 items-center gap-2.5 lg:min-h-20">
+        <IconButton label="All groups" onClick={goHome} className="-mr-1.5 -ml-3 lg:hidden">
           <ArrowLeft className="size-5" />
         </IconButton>
-        <h1 className="min-w-0 flex-1 truncate text-[17px] font-medium tracking-tight">{group.name}</h1>
+        <GroupTile icon={group.icon} size="small" />
+        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight lg:text-2xl">
+          {group.name}
+        </h1>
         <button
           type="button"
           aria-label={`People: ${people.map((member) => member.name).join(', ')}`}
           onClick={() => openSheet('settings')}
-          className="flex min-h-11 items-center rounded-full px-1"
+          className="flex min-h-11 items-center rounded-full"
         >
           <AvatarStack members={people} />
         </button>
-        <IconButton label="Group settings" onClick={() => openSheet('settings')} className="-mr-3">
-          <Settings className="size-5" strokeWidth={1.75} />
+        <IconButton label="Group settings" onClick={() => openSheet('settings')} className="-mr-3 -ml-1.5">
+          <Settings className="size-5" />
         </IconButton>
       </header>
 
-      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start xl:gap-20">
-        <div className="min-w-0">
-          <section aria-label="Your balance" className="pt-5">
-            <p className="text-quiet">
-              {balance === 0 ? 'Your balance' : balance > 0 ? 'You are owed' : 'You owe'}
-            </p>
-            {balance === 0 ? (
-              <p className="mt-1.5 text-5xl leading-none font-medium tracking-[-0.045em]">Settled up</p>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_25rem]">
+        <div className="min-w-0 space-y-4">
+          <BalanceCard friends={friends} currency={group.currency} hue={groupHue(group.icon)}>
+            <Button look="light" className="max-lg:hidden" onClick={() => openSheet('expense')}>
+              <Plus className="-ml-1 size-[18px]" aria-hidden /> Add expense
+            </Button>
+            {people.length === 1 ? (
+              <Button look="glass" onClick={() => openSheet('settings')}>
+                Add people
+              </Button>
             ) : (
-              <BigMoney
-                amount={Math.abs(balance)}
-                currency={group.currency}
-                className="mt-1.5 text-[3.25rem] leading-none lg:text-[3.5rem]"
-              />
+              <Button look="glass" onClick={() => openSheet('settle')}>
+                Settle up
+              </Button>
             )}
-            <div className="mt-6 flex gap-2">
-              <AddButton className="max-lg:hidden" />
-              {people.length === 1 ? (
-                <Button onClick={() => openSheet('settings')}>Add people</Button>
-              ) : (
-                <Button onClick={() => openSheet('settle')}>Settle up</Button>
-              )}
-            </div>
-          </section>
-
-          <div className="mt-9 mb-6">
-            <Tabs label="Show" options={TABS} value={current} onChange={setTab} />
-          </div>
+          </BalanceCard>
+          <Segmented label="Show" options={[...TABS]} value={current} onChange={setTab} />
           {current === 'expenses' && <ExpenseList group={group} userId={userId} />}
           {current === 'balances' && <Balances group={group} userId={userId} />}
           {current === 'totals' && <Totals group={group} memberId={me?.id ?? null} />}
         </div>
-
-        {current !== 'balances' && (
-          <aside aria-label="Balances" className="hidden pt-5 xl:block">
-            <Balances group={group} userId={userId} />
-          </aside>
-        )}
+        <aside aria-label="Summary" className="space-y-4 max-lg:hidden">
+          {current !== 'balances' && <Balances group={group} userId={userId} />}
+          <SpendingCard groups={groups} userId={userId} currency={group.currency} />
+        </aside>
       </div>
       <FloatingAddButton />
     </main>

@@ -75,7 +75,7 @@ export function MoreOptions(props: Props) {
             type="button"
             aria-expanded={open === name}
             onClick={() => onOpen(open === name ? null : name)}
-            className="flex min-h-10 max-w-full items-center gap-1 rounded-full bg-sunken pr-2 pl-3 text-sm font-medium transition-colors hover:bg-pressed aria-expanded:bg-ink aria-expanded:text-bg"
+            className="flex min-h-10 max-w-full items-center gap-1 rounded-full bg-sunken pr-2 pl-3 text-sm font-medium transition-colors hover:bg-pressed aria-expanded:bg-brand aria-expanded:text-white"
           >
             <span className="truncate">{text}</span>
             <ChevronDown aria-hidden className={`size-3.5 shrink-0 ${open === name ? 'rotate-180' : ''}`} />

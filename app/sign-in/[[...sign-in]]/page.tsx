@@ -4,8 +4,8 @@ import { Logo } from '@/components/ui';
 /** The app's own colours, so the form follows light and dark like everything else. */
 const appearance = {
   variables: {
-    colorPrimary: 'var(--ink)',
-    colorPrimaryForeground: 'var(--bg)',
+    colorPrimary: 'var(--brand)',
+    colorPrimaryForeground: '#fff',
     colorForeground: 'var(--ink)',
     colorMutedForeground: 'var(--quiet)',
     colorBackground: 'var(--raised)',

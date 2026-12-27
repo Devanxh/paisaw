@@ -18,7 +18,9 @@ type Person = { name: string; userId: string | null; imageUrl: string | null };
 
 const named = (name: string): Person => ({ name, userId: null, imageUrl: null });
 
-export function NewGroup({ groups, userId }: { groups: Group[]; userId: string }) {
+type Props = { groups: Group[]; userId: string; inCard?: boolean };
+
+export function NewGroup({ groups, userId, inCard = false }: Props) {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('🏖️');
   const [currency, setCurrency] = useState<(typeof CURRENCIES)[number]>('INR');
@@ -137,7 +139,7 @@ export function NewGroup({ groups, userId }: { groups: Group[]; userId: string }
         <span className="mt-2 block text-sm text-quiet">This can’t be changed later.</span>
       </Field>
 
-      <FormActions error={error}>
+      <FormActions error={error} inCard={inCard}>
         <Button look="primary" type="submit" disabled={saving} size="large" className="flex-1">
           Create group
         </Button>

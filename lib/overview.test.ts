@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dayLabel } from './dates.ts';
+import { mainCurrency, monthlySpending, upcoming } from './insights.ts';
 import { friendBalances, latestExpenses, myBalance, suggestItems } from './overview.ts';
 import { buildShares } from './split.ts';
 import type { Expense, Group, Member } from './types.ts';
@@ -116,4 +117,47 @@ test('days read naturally', () => {
   assert.equal(dayLabel('2026-12-31', now), 'Yesterday');
   assert.match(dayLabel('2027-01-09', now), /^Sat,? 9 Jan$/);
   assert.match(dayLabel('2026-12-05', now), /2026/);
+});
+
+test('spending counts only your share, by month and kind, without payments or deleted expenses', () => {
+  const dinner = { ...expense('Dinner', 'f1', ['f1', 'f2'], 300), category: 'eating-out' };
+  const home = group('Flat', flat.members, [
+    dinner,
+    { ...dinner, date: '2026-10-31' },
+    { ...dinner, date: '2025-12-28' },
+    { ...dinner, deleted: true },
+    { ...dinner, kind: 'payment' },
+    expense('Not mine', 'f2', ['f3'], 900),
+  ]);
+  const abroad = group('Abroad', flat.members, [dinner], 'USD');
+  const months = monthlySpending([home, abroad], 'me', 'INR', '2027-01-15', 4);
+  assert.deepEqual(
+    months.map(({ id, total }) => [id, total]),
+    [
+      ['2026-10', 150],
+      ['2026-11', 0],
+      ['2026-12', 150],
+      ['2027-01', 0],
+    ],
+  );
+  assert.deepEqual(months[2]?.kinds, [{ id: 'food', label: 'Food and drinks', total: 150 }]);
+  assert.equal(mainCurrency([home, abroad]), 'INR');
+});
+
+test('what repeats is listed by the day it is due next', () => {
+  const rent: Expense = { ...expense('Rent', 'f1', ['f2'], 100), repeat: 'month', repeatDay: 28 };
+  const cook: Expense = { ...expense('Cook', 'f1', ['f2'], 100), repeat: 'week' };
+  const home = group('Flat', flat.members, [
+    rent,
+    cook,
+    { ...cook, deleted: true },
+    expense('a', 'f1', ['f2'], 1),
+  ]);
+  assert.deepEqual(
+    upcoming([home]).map((item) => [item.expense.description, item.date]),
+    [
+      ['Cook', '2027-01-04'],
+      ['Rent', '2027-01-28'],
+    ],
+  );
 });

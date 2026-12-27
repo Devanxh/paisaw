@@ -28,7 +28,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { personHue } from '@/lib/look';
+import { categoryKind, groupHue, personHue } from '@/lib/look';
 import type { Member } from '@/lib/types';
 
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
@@ -65,33 +65,51 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
 };
 
 const SIZES = {
-  small: 'size-8 [&_svg]:size-4',
-  medium: 'size-10 [&_svg]:size-[18px]',
-  large: 'size-14 [&_svg]:size-6',
+  small: 'size-7 rounded-lg [&_svg]:size-4',
+  medium: 'size-10 rounded-xl [&_svg]:size-5',
+  large: 'size-14 rounded-2xl [&_svg]:size-7',
 };
 
-type TileProps = { size?: keyof typeof SIZES; className?: string };
+type Size = keyof typeof SIZES;
 
-function Tile({ Icon, size = 'medium', className = 'bg-sunken' }: TileProps & { Icon: LucideIcon }) {
+export const hueStyle = (hue: number) => ({ '--hue': hue }) as CSSProperties;
+
+export function CategoryTile({ category, size = 'medium' }: { category: string; size?: Size }) {
+  const Icon = CATEGORY_ICONS[category] ?? Receipt;
   return (
     <span
       aria-hidden
-      className={`flex shrink-0 items-center justify-center rounded-full ${SIZES[size]} ${className}`}
+      style={{ '--kind': `var(--${categoryKind(category)})` } as CSSProperties}
+      className={`kind flex shrink-0 items-center justify-center ${SIZES[size]}`}
     >
-      <Icon strokeWidth={1.75} />
+      <Icon />
     </span>
   );
 }
 
-export const CategoryTile = ({ category, ...props }: TileProps & { category: string }) => (
-  <Tile Icon={CATEGORY_ICONS[category] ?? Receipt} {...props} />
-);
+export function GroupTile({ icon, size = 'medium' }: { icon: string; size?: Size }) {
+  const Icon = GROUP_ICONS[icon] ?? Users;
+  return (
+    <span
+      aria-hidden
+      style={hueStyle(groupHue(icon))}
+      className={`solid flex shrink-0 items-center justify-center ${SIZES[size]}`}
+    >
+      <Icon />
+    </span>
+  );
+}
 
-export const GroupTile = ({ icon, ...props }: TileProps & { icon: string }) => (
-  <Tile Icon={GROUP_ICONS[icon] ?? Users} {...props} />
-);
-
-export const PaymentTile = (props: TileProps) => <Tile Icon={ArrowLeftRight} {...props} />;
+export function PaymentTile() {
+  return (
+    <span
+      aria-hidden
+      className={`flex shrink-0 items-center justify-center bg-sunken text-quiet ${SIZES.medium}`}
+    >
+      <ArrowLeftRight />
+    </span>
+  );
+}
 
 type AvatarProps = { member: Pick<Member, 'name' | 'imageUrl'>; className?: string };
 
@@ -110,8 +128,8 @@ export function Avatar({ member, className = 'size-9 text-sm' }: AvatarProps) {
   return (
     <span
       aria-hidden
-      style={{ '--hue': personHue(member.name) } as CSSProperties}
-      className={`tint flex shrink-0 items-center justify-center rounded-full font-medium ${className}`}
+      style={hueStyle(personHue(member.name))}
+      className={`face flex shrink-0 items-center justify-center rounded-full font-semibold ${className}`}
     >
       {[...member.name][0]?.toUpperCase()}
     </span>
@@ -125,12 +143,12 @@ export function AvatarStack({ members }: { members: Member[] }) {
   return (
     <span aria-hidden className="flex">
       {members.slice(0, MAX_FACES).map((member) => (
-        <span key={member.id} className="-ml-2 rounded-full border-2 border-bg first:ml-0">
+        <span key={member.id} className="-ml-2 rounded-full border-2 border-(--around,var(--bg)) first:ml-0">
           <Avatar member={member} className="size-7 text-xs" />
         </span>
       ))}
       {extra > 0 && (
-        <span className="-ml-2 flex size-8 items-center justify-center rounded-full border-2 border-bg bg-sunken text-xs font-medium">
+        <span className="-ml-2 flex size-8 items-center justify-center rounded-full border-2 border-(--around,var(--bg)) bg-sunken text-ink text-xs font-medium">
           +{extra}
         </span>
       )}

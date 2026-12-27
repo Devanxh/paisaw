@@ -18,8 +18,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0e0e10' },
+    { media: '(prefers-color-scheme: light)', color: '#f3f3f8' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b0b10' },
   ],
 };
 
@@ -29,7 +29,19 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <html lang="en-IN" className={GeistSans.variable}>
         <body className="font-sans">
           {children}
-          <Toaster position="top-center" theme="system" />
+          <Toaster
+            position="top-center"
+            toastOptions={{
+              style: {
+                background: 'var(--raised)',
+                color: 'var(--ink)',
+                borderColor: 'var(--line)',
+                borderRadius: '1rem',
+                font: 'inherit',
+                fontSize: '0.9375rem',
+              },
+            }}
+          />
           <ServiceWorker />
         </body>
       </html>

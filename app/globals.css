@@ -1,21 +1,34 @@
 @import 'tailwindcss';
 
-/* Almost no colour: ink on a plain page. Green is money coming to you, red is a problem or a delete. */
+/* Cards on a quiet page, one strong colour for the balance and the main button. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #0e0e10);
-  --side: light-dark(#fbfbfc, #121214);
-  /* Sheets and menus, which sit above the page. */
-  --raised: light-dark(#ffffff, #18181b);
-  --sunken: light-dark(#f4f4f5, #232327);
-  --pressed: light-dark(#eaeaec, #2d2d32);
-  --tab: light-dark(#ffffff, #3d3d44);
-  --ink: light-dark(#111113, #f4f4f5);
-  --quiet: light-dark(#67676f, #a1a1aa);
-  --line: light-dark(#ededef, #26262a);
-  --field: light-dark(#8f8f98, #71717a);
+  --bg: light-dark(#f3f3f8, #0b0b10);
+  --side: light-dark(#fafafd, #101016);
+  --card: light-dark(#ffffff, #17171d);
+  /* Sheets and menus, which sit above the cards. */
+  --raised: light-dark(#ffffff, #1b1b22);
+  --sunken: light-dark(#ebebf2, #24242d);
+  --pressed: light-dark(#dedee8, #30303b);
+  --tab: light-dark(#ffffff, #40404d);
+  --ink: light-dark(#14141b, #f3f3f7);
+  --quiet: light-dark(#5f5f6d, #a3a3b2);
+  --line: light-dark(#e6e6ee, #26262f);
+  --field: light-dark(#8b8b99, #737383);
+  --brand: light-dark(#4f3df5, #5c49f8);
+  --brand-hover: light-dark(#4130dc, #6d5cff);
+  --brand-text: light-dark(#4536dd, #ada3ff);
+  /* Money coming to you, and money you owe. */
   --plus: light-dark(#0b7a4b, #45d497);
+  --owe: light-dark(#b8430f, #ff9d6e);
+  /* Problems and deleting. */
   --minus: light-dark(#c4283a, #ff8d92);
+  /* What was bought. Checked for colour blindness in this order, which the chart keeps. */
+  --home: light-dark(#257de0, #338ced);
+  --food: light-dark(#f47230, #e76624);
+  --travel: light-dark(#00b894, #00a888);
+  --other: light-dark(#f2a600, #d28e05);
+  --fun: light-dark(#ee7fac, #e24d8b);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -23,6 +36,7 @@
 @theme inline {
   --color-bg: var(--bg);
   --color-side: var(--side);
+  --color-card: var(--card);
   --color-raised: var(--raised);
   --color-sunken: var(--sunken);
   --color-pressed: var(--pressed);
@@ -31,15 +45,40 @@
   --color-quiet: var(--quiet);
   --color-line: var(--line);
   --color-field: var(--field);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-text: var(--brand-text);
   --color-plus: var(--plus);
+  --color-owe: var(--owe);
   --color-minus: var(--minus);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-/* A person's own soft colour, from --hue. The only decoration in the app. */
-.tint {
-  background: light-dark(oklch(0.93 0.035 var(--hue)), oklch(0.34 0.045 var(--hue)));
-  color: light-dark(oklch(0.42 0.08 var(--hue)), oklch(0.88 0.05 var(--hue)));
+/* A person's own colour, from --hue. */
+.face {
+  background: oklch(0.8 0.1 var(--hue));
+  color: oklch(0.28 0.07 var(--hue));
+}
+/* A group's own colour, from --hue. Dark enough for white text. */
+.solid {
+  background: oklch(0.47 0.14 var(--hue));
+  color: #fff;
+}
+/* What was bought, from --kind. */
+.kind {
+  background: color-mix(in oklab, var(--kind) 18%, transparent);
+  color: var(--kind);
+}
+
+/* The scale. It tips to the side with more money, and lies level when everything is settled. */
+.beam {
+  rotate: var(--tilt);
+  transition: rotate 900ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@starting-style {
+  .beam {
+    rotate: 0deg;
+  }
 }
 
 /* A round tick in place of the browser's checkbox. */
@@ -53,14 +92,9 @@
   background: center / 0.875rem no-repeat;
 }
 .tick:checked {
-  border-color: var(--ink);
-  background-color: var(--ink);
+  border-color: var(--brand);
+  background-color: var(--brand);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
-}
-@media (prefers-color-scheme: dark) {
-  .tick:checked {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111113' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
-  }
 }
 
 .no-scrollbar {
@@ -190,6 +224,9 @@
   }
   .popover {
     transform: none !important;
+  }
+  .beam {
+    transition: none;
   }
   .animate-pulse {
     animation: none;

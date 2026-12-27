@@ -23,6 +23,8 @@ type Props = {
   editing?: boolean;
   /** Lets a new expense go in another group. What has been typed so far moves with it. */
   switcher?: { groups: Group[]; onSwitch: (groupId: string, typed: Partial<Draft>) => void };
+  /** On the page itself, where the button isn't pinned to the bottom. */
+  inCard?: boolean;
   onSaved: () => void;
 };
 
@@ -32,7 +34,15 @@ type FieldErrors = { amount?: string; item?: string };
  * Only the amount and the item are needed. Who paid, the split, and the rest start with sensible
  * answers and stay folded away until someone wants to change them.
  */
-export function ExpenseForm({ group, userId, draft, editing = false, switcher, onSaved }: Props) {
+export function ExpenseForm({
+  group,
+  userId,
+  draft,
+  editing = false,
+  switcher,
+  inCard = false,
+  onSaved,
+}: Props) {
   // The form keeps the version it opened with. If a friend changes the expense meanwhile, saving is
   // refused instead of overwriting theirs.
   const [start] = useState(draft);
@@ -187,6 +197,7 @@ export function ExpenseForm({ group, userId, draft, editing = false, switcher, o
         onNote={setNote}
       />
       <FormActions
+        inCard={inCard}
         error={error}
         note={<Outcome shares={shares} me={findMe(group, userId)?.id} currency={currency} />}
       >
