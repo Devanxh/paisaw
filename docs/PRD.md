@@ -1,0 +1,146 @@
+# Evenly: product requirements
+
+A private web app for splitting trip and household expenses with friends, replacing Splitwise.
+"Evenly" is a working name.
+
+## 1. Why
+
+Splitwise's free plan allows 4 expenses a day and keeps search, charts and default splits for paying
+users. A trip passes 4 expenses before lunch. We need the core of Splitwise with no limits, at no cost.
+
+**It works if** a whole trip and a month of household expenses can be run in it without anyone opening
+Splitwise, and everyone agrees with the final numbers.
+
+**Who uses it:** you and your friends, in groups of about 2 to 15. It is not a public product.
+
+## 2. What we are building
+
+### Groups
+
+- Create a group with a name, an icon and a currency (₹ by default).
+- Add people by name. They don't need an account for you to start splitting.
+- Share an invite link. A friend signs in with Google, picks their name from the list, and from then on
+  sees the group with its full history. Someone not on the list can join as a new person.
+- People you already share a group with can be added directly, without a new link.
+- Remove a person only when their balance is zero. Their past expenses stay.
+
+### Expenses
+
+- Amount, description, date, category and an optional note.
+- Paid by one person, or by several with the amount each one paid.
+- Five ways to split, the same as Splitwise:
+
+| Method     | What you enter                | Example: ₹1,000 between A, B and C    |
+| ---------- | ----------------------------- | ------------------------------------- |
+| Equally    | Who is included               | 333.34 / 333.33 / 333.33              |
+| Amounts    | Exact amount for each person  | 500 / 300 / 200, must add up to 1,000 |
+| Percent    | Percentage for each person    | 50% / 30% / 20%, must add up to 100%  |
+| Shares     | A ratio                       | 2 : 1 : 1 gives 500 / 250 / 250       |
+| Adjustment | Extra or less for some people | A +100 gives 400 / 300 / 300          |
+
+- The form shows each person's share as you type, and what is left to assign.
+- Anyone in the group can edit or delete an expense. It shows who added and last edited it, and deleted
+  expenses can be restored.
+
+### Balances: the final difference
+
+- **Home:** one figure at the top, "You are owed ₹2,450" or "You owe ₹800", then each group with your
+  balance in it. Different currencies are listed separately, never added together.
+- **Group:** your balance at the top, then who pays whom.
+- **Simplify debts**, on by default and set per group: fewer payments, same totals. If A owes B ₹20 and
+  B owes C ₹20, A pays C ₹20.
+- **Settle up:** record a full or partial payment. The app records payments; it does not move money.
+
+### Categories
+
+- About 20 fixed categories suited to trips and home: groceries, eating out, rent, utilities, fuel,
+  taxis, stays and so on. The app suggests one from the description ("Uber" gives Taxi & auto).
+- A Totals tab shows group spending by category, plus your own share.
+- Search and filter expenses in a group.
+
+### Offline
+
+- The app installs to the home screen from the browser and opens with no internet.
+- Adding, editing, deleting and settling all work offline. Changes are kept in the browser's database
+  (IndexedDB), balances update at once, and waiting items are marked.
+- Changes are sent when the connection returns and the app is open.
+- If a friend changed the same expense in the meantime, yours is not saved over theirs. The app shows it
+  and lets you enter it again or discard it.
+- Signing in for the first time, and joining a group, need internet.
+
+## 3. Not in this version
+
+| Left out                                          | Reason                                              |
+| ------------------------------------------------- | --------------------------------------------------- |
+| Android and iOS apps                              | Web only, as decided                                |
+| Receipt scanning, itemised bills                  | Amounts and Shares cover it. First to add if missed |
+| Recurring expenses                                | Useful for rent. Good second version                |
+| UPI "pay now" link when settling                  | Useful in India. Good second version                |
+| Currency conversion                               | One currency per group is enough                    |
+| Expenses outside a group                          | Make a two-person group                             |
+| Notifications, comments, bank import, admin roles | Not needed among friends                            |
+
+## 4. Rules for money
+
+1. Amounts are stored as whole paise (integers), never decimals.
+2. Shares always add up to the exact total. Leftover paise go to the shares that lost most to rounding,
+   then in member order, so every device gets the same answer.
+3. What was paid always equals what is owed, for every expense. The server checks this again and never
+   trusts totals from the browser.
+4. All balances in a group add up to zero.
+5. Balances are always calculated from expenses. They are never stored, so they can't drift.
+
+## 5. How it is built
+
+| Part     | Choice                        | Why                                                                       |
+| -------- | ----------------------------- | ------------------------------------------------------------------------- |
+| App      | Next.js, TypeScript, Tailwind | One codebase and one deploy, with its own API routes                      |
+| Login    | Clerk with Google             | Same as Cost Keeper                                                       |
+| Database | Postgres on Neon's free plan  | An expense and its shares save together or not at all; free plan has 1 GB |
+| Hosting  | Vercel free plan, Singapore   | Neon has no Mumbai region; app and database must sit side by side         |
+| Offline  | IndexedDB, a service worker   | Screens open from the device, not the server                              |
+
+**Why not Go:** the time goes on the trip to the database, not on computation. A second language would add
+work and save nothing.
+
+**Why it will feel fast:** the page is a static file, screens draw from data already on the device, and
+changes show before the server replies.
+
+### How syncing works
+
+One endpoint, `POST /api/sync`. The browser sends its waiting changes and the version of each group it
+has. The server applies the changes in order, then returns only the groups that differ.
+
+- Every record gets its ID in the browser, and every change has its own ID that the server remembers.
+  Sending a change twice has no effect.
+- Every expense has a revision number. An edit made against an old revision is refused.
+- Local balances are the last server copy with waiting changes applied on top.
+
+### Data
+
+`users` · `groups` (currency, simplify, invite code, version) · `members` (name, linked user if joined) ·
+`expenses` (amount, category, date, split method, revision, deleted time; a payment is an expense of kind
+"payment") · `expense_shares` (per person: paid, owed, what was typed) · `applied_ops`
+
+### Access
+
+Every request checks that you belong to the group. Invite codes are random and can be reset, which stops
+the old link.
+
+## 6. Limits to know about
+
+- **iPhone:** browsers there can't sync in the background, so changes go when the app is next opened.
+  Safari may clear data of sites unused for a while, so friends should add it to the home screen.
+- **Clerk:** production mode needs a domain you own and your own Google login keys. Development mode works
+  without them and is meant for testing.
+- **Neon:** the free database sleeps after 5 minutes unused, so the first sync takes slightly longer. The
+  screen doesn't wait for it.
+
+## 7. Done when
+
+- [ ] Two people with separate accounts share a group and see the same balances.
+- [ ] All five split methods and several payers save, reopen and edit correctly.
+- [ ] An expense added offline survives a reload, syncs once, and is not duplicated.
+- [ ] Editing an expense someone else changed does not overwrite theirs.
+- [ ] Someone outside a group can't read or change it.
+- [ ] It is comfortable to use on a phone, in light and dark.
