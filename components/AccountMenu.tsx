@@ -1,9 +1,10 @@
 'use client';
 
 import { Popover } from '@base-ui/react/popover';
-import { useClerk } from '@clerk/nextjs';
 import { IndianRupee, LogOut } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
+import { signOut } from '@/client/login';
 import { openSheet } from '@/client/navigate';
 import { eraseLocal, useStore } from '@/client/store';
 import type { User } from '@/lib/types';
@@ -13,16 +14,20 @@ import { Button, buttonClass } from './ui';
 type Props = { user: User; signedIn: boolean; showName?: boolean };
 
 export function AccountMenu({ user, signedIn, showName = false }: Props) {
-  const { signOut } = useClerk();
   const { groups, pending } = useStore();
   const [leaving, setLeaving] = useState(false);
 
   const leave = async () => {
     setLeaving(true);
-    await signOut(async () => {
-      await eraseLocal();
-      window.location.assign('/');
-    });
+    try {
+      await signOut();
+    } catch {
+      setLeaving(false);
+      toast.error('Signing out needs internet. Try again in a moment.');
+      return;
+    }
+    await eraseLocal();
+    window.location.assign('/');
   };
 
   return (

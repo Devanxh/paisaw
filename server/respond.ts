@@ -3,14 +3,16 @@ import { RuleError } from '../lib/split.ts';
 import type { User } from '../lib/types.ts';
 import { getUser } from './user.ts';
 
-/** Runs an API handler for the signed-in person and turns its result or RuleError into a response. */
+export class SignInError extends Error {}
+
+/** Runs an API handler for the signed-in person and turns its result or refusal into a response. */
 export async function respond(handler: (db: Db, user: User) => Promise<unknown>): Promise<Response> {
-  const db = await getDb();
-  const user = await getUser(db);
-  if (!user) return Response.json({ error: 'Please sign in.' }, { status: 401 });
   try {
-    return Response.json(await handler(db, user));
+    const user = await getUser();
+    if (!user) throw new SignInError('Please sign in.');
+    return Response.json(await handler(await getDb(), user));
   } catch (error) {
+    if (error instanceof SignInError) return Response.json({ error: error.message }, { status: 401 });
     if (error instanceof RuleError) return Response.json({ error: error.message }, { status: 400 });
     throw error;
   }

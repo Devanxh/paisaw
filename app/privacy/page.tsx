@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Privacy' };
 const PARTS = [
   {
     title: 'What is kept',
-    text: 'Your name and picture from your login, your UPI ID if you add one, and the groups, people, expenses and comments you enter. They are in the app’s database so that your group can see them.',
+    text: 'Your name, email address and picture from Google, your UPI ID if you add one, and the groups, people, expenses and comments you enter. They are in the app’s database so that your group can see them. Your email address is only used to sign you in, and your group doesn’t see it.',
   },
   {
     title: 'Who can see it',
@@ -20,7 +20,7 @@ const PARTS = [
   },
   {
     title: 'Other services',
-    text: 'Clerk handles signing in and keeps the email address you use for it. Exchange rates come from a public list, which is asked for by the server and not by your device. There are no ads and no trackers.',
+    text: 'Google confirms who you are when you sign in, and the app gets nothing else from your Google account. Exchange rates come from a public list, which is asked for by the server and not by your device. There are no ads and no trackers.',
   },
 ];
 

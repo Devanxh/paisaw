@@ -4,7 +4,7 @@ Split trip and household expenses with friends. It installs from the browser and
 
 ## Run it
 
-1. Copy `.env.example` to `.env.local` and add the two Clerk keys.
+1. Copy `.env.example` to `.env.local`, add a Google login key (below) and a `BETTER_AUTH_SECRET`.
 2. `npm install`, then `npm run dev`, and open http://localhost:4360. The homepage is at `/` and the app
    itself at `/app`.
 
@@ -21,12 +21,29 @@ try it with `npm run build && npm start`, which needs a database.
 
 1. **Neon:** create a project in **Singapore** (the region can't be changed later) and copy the pooled
    connection string.
-2. **Clerk:** create an application with Google as the only login.
-3. **Vercel:** import the repo and add the values from `.env.example`. `vercel.json` sets the region and
-   updates the database on each deploy.
+2. **Google login key:** see below.
+3. **Vercel:** import the repo and add `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and
+   `BETTER_AUTH_SECRET`. `vercel.json` sets the region and updates the database on each deploy. The app learns
+   its own address from Vercel.
 
-Clerk's production mode needs a domain you own. Preview deployments use the same database as the live app
-unless you give them another `DATABASE_URL`.
+Logging in works on the main address only, not on preview deployments, and those use the same database as the
+live app unless you give them another `DATABASE_URL`.
+
+### Google login key
+
+1. In [Google Cloud Console](https://console.cloud.google.com/auth/clients), make a project and fill in the app's
+   name and your email. Choose **External** as the audience.
+2. Under **Clients**, create one of the type **Web application** with these redirect addresses:
+   - `http://localhost:4360/api/auth/callback/google`
+   - `https://<your-app>.vercel.app/api/auth/callback/google`
+3. Copy its ID and secret into the variables above.
+4. Under **Audience**, press **Publish app**, so that anyone you invite can sign in.
+
+### Coming from the Clerk version
+
+People from before have no email in the database, so Google can't tell who they are. `npm run link-login` lists
+them, and `npm run link-login -- <id> <email>` links one. Do it before they sign in again, with the app
+stopped. Their groups are there after the next login.
 
 ## Where things are
 
