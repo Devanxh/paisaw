@@ -11,6 +11,7 @@ import { AddExpense } from './AddExpense';
 import { ExpenseDetails } from './ExpenseDetails';
 import { ExpenseForm } from './ExpenseForm';
 import { GroupSettings } from './GroupSettings';
+import { ImportSplitwise } from './ImportSplitwise';
 import { NewGroup } from './NewGroup';
 import { Refused } from './Refused';
 import { SettleForm } from './SettleForm';
@@ -41,6 +42,7 @@ function useContent(sheet: string, { groups, group, user }: Omit<Props, 'sheet'>
 
   if (name === 'new-group')
     return { title: 'New group', body: <NewGroup groups={groups} userId={user.id} /> };
+  if (name === 'import') return { title: 'Import from Splitwise', body: <ImportSplitwise user={user} /> };
   if (name === 'upi') {
     return { title: 'Your UPI ID', body: <UpiForm groups={groups} userId={user.id} /> };
   }

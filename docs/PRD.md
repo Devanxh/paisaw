@@ -33,6 +33,17 @@ Splitwise, and everyone agrees with the final numbers.
 - People you already share a group with can be added directly, without a new link.
 - Remove a person only when their balance is zero. Their past expenses stay.
 
+### Moving from Splitwise
+
+- New group has "Import it from Splitwise". It takes the CSV file Splitwise exports for one group and makes a
+  new group with its people, expenses and payments. The file is read on the device.
+- Before saving, it shows everyone's balance and checks it against the totals Splitwise wrote in the file.
+- The others are added by name. They join with the invite link and pick their name, as in any group.
+- The file only has what each person paid minus their share. With one payer that gives back the exact expense.
+  With several, how much each one paid is a guess, which a note on the expense says. Balances are right.
+- Expenses in another currency are converted at one rate per currency, which can be changed first.
+- Rows that can't be used are listed with the reason. Importing a file twice makes two groups.
+
 ### Expenses
 
 - **Adding one takes two fields: the amount and what it was for.** You paid, it is today, and it is split

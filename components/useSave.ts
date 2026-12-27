@@ -10,12 +10,12 @@ export function useSave() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  /** Resolves to true if every change was saved. */
+  /** Resolves to true if the changes were saved. It is all of them or none. */
   const save = async (...inputs: OpInput[]): Promise<boolean> => {
     setSaving(true);
     setError(null);
     try {
-      for (const input of inputs) await change(input);
+      await change(...inputs);
       return true;
     } catch (problem) {
       if (!(problem instanceof RuleError)) console.error(problem);

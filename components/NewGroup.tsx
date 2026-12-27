@@ -1,8 +1,8 @@
 'use client';
 
-import { Plus, X } from 'lucide-react';
+import { ChevronRight, FileInput, Plus, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { showNewGroup } from '@/client/navigate';
+import { openSheet, showNewGroup } from '@/client/navigate';
 import { CURRENCIES } from '@/lib/money';
 import type { OpInput } from '@/lib/ops';
 import { knownPeople } from '@/lib/people';
@@ -68,6 +68,15 @@ export function NewGroup({ groups, userId, inCard = false }: Props) {
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="space-y-6">
+      <button
+        type="button"
+        onClick={() => openSheet('import')}
+        className="flex min-h-13 w-full items-center gap-3 rounded-xl bg-sunken px-3.5 text-start text-[15px] font-medium transition-colors hover:bg-pressed"
+      >
+        <FileInput className="size-5 shrink-0 text-quiet" aria-hidden />
+        <span className="flex-1">Import it from Splitwise</span>
+        <ChevronRight className="size-4 shrink-0 text-quiet" aria-hidden />
+      </button>
       <GroupFields name={name} onName={setName} icon={icon} onIcon={setIcon} />
 
       <div>
