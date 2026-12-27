@@ -2,18 +2,19 @@
 
 import { Popover } from '@base-ui/react/popover';
 import { useClerk } from '@clerk/nextjs';
-import { LogOut } from 'lucide-react';
+import { IndianRupee, LogOut } from 'lucide-react';
 import { useState } from 'react';
+import { openSheet } from '@/client/navigate';
 import { eraseLocal, useStore } from '@/client/store';
 import type { User } from '@/lib/types';
 import { Avatar } from './icons';
-import { Button } from './ui';
+import { Button, buttonClass } from './ui';
 
 type Props = { user: User; signedIn: boolean; showName?: boolean };
 
 export function AccountMenu({ user, signedIn, showName = false }: Props) {
   const { signOut } = useClerk();
-  const { pending } = useStore();
+  const { groups, pending } = useStore();
   const [leaving, setLeaving] = useState(false);
 
   const leave = async () => {
@@ -44,9 +45,17 @@ export function AccountMenu({ user, signedIn, showName = false }: Props) {
               </p>
             )}
             {!signedIn && <p className="px-2 pt-1 text-sm text-quiet">Signing out needs internet.</p>}
+            {groups && groups.length > 0 && (
+              <Popover.Close
+                onClick={() => openSheet('upi')}
+                className={`${buttonClass('quiet', 'medium')} mt-2 w-full justify-start!`}
+              >
+                <IndianRupee className="size-4" aria-hidden /> Your UPI ID
+              </Popover.Close>
+            )}
             <Button
               look="quiet"
-              className="mt-2 w-full"
+              className="w-full justify-start!"
               disabled={!signedIn || leaving}
               onClick={() => void leave()}
             >

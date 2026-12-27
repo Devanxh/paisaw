@@ -5,7 +5,8 @@ import { CATEGORIES } from '@/lib/categories';
 import { dayLabel } from '@/lib/dates';
 import { hasTicks, type Typed } from '@/lib/form';
 import { nameOf } from '@/lib/people';
-import type { Group, Member, SplitMethod } from '@/lib/types';
+import { nextDate } from '@/lib/repeat';
+import { type Group, type Member, type Repeat, REPEATS, type SplitMethod } from '@/lib/types';
 import { PayerPicker, SEVERAL } from './PayerPicker';
 import { SplitEditor } from './SplitEditor';
 import { Field, fieldClass, selectClass } from './ui';
@@ -31,6 +32,8 @@ type Props = {
   onTyped: (typed: Typed) => void;
   date: string;
   onDate: (date: string) => void;
+  repeat: Repeat | null;
+  onRepeat: (repeat: Repeat | null) => void;
   category: string;
   onCategory: (category: string) => void;
   note: string;
@@ -45,6 +48,8 @@ const METHOD_NAMES: Record<SplitMethod, string> = {
   adjust: 'Split with adjustments',
 };
 
+export const REPEAT_NAMES: Record<Repeat, string> = { week: 'Every week', month: 'Every month' };
+
 function splitText({ people, method, included }: Props): string {
   const count = people.filter((member) => included.has(member.id)).length;
   return !hasTicks(method) || count === people.length
@@ -54,11 +59,11 @@ function splitText({ people, method, included }: Props): string {
 
 /** Everything that already has a good answer. Each pill says the answer, and opens to change it. */
 export function MoreOptions(props: Props) {
-  const { group, userId, open, onOpen, payer, onPayer, date, category, note } = props;
+  const { group, userId, open, onOpen, payer, onPayer, date, category, note, repeat } = props;
   const pills: { name: Extra; text: string }[] = [
     { name: 'payer', text: payer === SEVERAL ? 'Several paid' : `${nameOf(group, payer, userId)} paid` },
     { name: 'split', text: splitText(props) },
-    { name: 'details', text: dayLabel(date) },
+    { name: 'details', text: dayLabel(date) + (repeat ? `, ${REPEAT_NAMES[repeat].toLowerCase()}` : '') },
   ];
 
   return (
@@ -122,6 +127,28 @@ export function MoreOptions(props: Props) {
                   </select>
                 </Field>
               </div>
+              <Field label="Repeat">
+                <select
+                  value={repeat ?? ''}
+                  onChange={(event) =>
+                    props.onRepeat(REPEATS.find((item) => item === event.target.value) ?? null)
+                  }
+                  className={selectClass}
+                >
+                  <option value="">Never</option>
+                  {REPEATS.map((item) => (
+                    <option key={item} value={item}>
+                      {REPEAT_NAMES[item]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {repeat && (
+                <p className="-mt-2 text-sm text-quiet">
+                  Adds itself again, split the same way, from{' '}
+                  {dayLabel(nextDate(date, repeat, Number(date.slice(-2))))}.
+                </p>
+              )}
               <Field label="Note">
                 <textarea
                   rows={2}

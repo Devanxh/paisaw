@@ -2,12 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db/client.ts';
-import { appliedOps, expenses, expenseShares, groups, members } from '../db/schema.ts';
+import { appliedOps, groups, members } from '../db/schema.ts';
 import { applyOp } from '../lib/apply.ts';
 import { type Op, type OpResult, opSchema, type SyncResponse } from '../lib/ops.ts';
 import { RuleError } from '../lib/split.ts';
 import type { Group, User } from '../lib/types.ts';
-import { loadGroups } from './groups.ts';
+import { persistExpense } from './expenses.ts';
+import { knownUpi, loadGroups } from './groups.ts';
+import { addDueExpenses } from './repeat.ts';
 
 const newInviteCode = () => randomBytes(12).toString('base64url');
 
@@ -19,6 +21,7 @@ export async function sync(
 ): Promise<SyncResponse> {
   const results: OpResult[] = [];
   for (const raw of request.ops) results.push(await runOp(db, user, raw));
+  await addDueExpenses(db, user);
 
   const mine = await db
     .select({ id: groups.id, version: groups.version })
@@ -120,7 +123,8 @@ async function persist(tx: Db, op: Op, before: Group | null, after: Group | null
   if (!before) {
     const { members: people, expenses: _, ...group } = after;
     await tx.insert(groups).values({ ...group, inviteCode: newInviteCode(), version: 1 });
-    await tx.insert(members).values(people.map((person) => ({ ...person, groupId: group.id })));
+    const upi = await knownUpi(tx, group.ownerId);
+    await tx.insert(members).values(people.map((person) => ({ ...person, upi, groupId: group.id })));
     return;
   }
 
@@ -137,25 +141,13 @@ async function persist(tx: Db, op: Op, before: Group | null, after: Group | null
   for (const member of after.members) {
     const old = before.members.find((item) => item.id === member.id);
     if (old === member) continue;
-    const { id, name, userId, removed } = member;
-    if (old) await tx.update(members).set({ name, removed }).where(eq(members.id, id));
-    else await tx.insert(members).values({ id, groupId: op.groupId, name, userId, removed });
+    const { id, name, userId, upi, removed } = member;
+    if (old) await tx.update(members).set({ name, upi, removed }).where(eq(members.id, id));
+    else {
+      const known = userId ? await knownUpi(tx, userId) : upi;
+      await tx.insert(members).values({ id, groupId: op.groupId, name, userId, upi: known, removed });
+    }
   }
 
   if ('expenseId' in op) await persistExpense(tx, op.expenseId, before, after);
-}
-
-async function persistExpense(tx: Db, id: string, before: Group, after: Group): Promise<void> {
-  const expense = after.expenses.find((item) => item.id === id);
-  if (!expense) return;
-  const old = before.expenses.find((item) => item.id === id);
-  const { shares, ...row } = expense;
-  if (old) await tx.update(expenses).set(row).where(eq(expenses.id, id));
-  else await tx.insert(expenses).values({ ...row, groupId: after.id });
-
-  if (old?.shares === shares) return;
-  if (old) await tx.delete(expenseShares).where(eq(expenseShares.expenseId, id));
-  await tx
-    .insert(expenseShares)
-    .values(shares.map((share, position) => ({ ...share, expenseId: id, position })));
 }

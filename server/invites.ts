@@ -3,7 +3,7 @@ import type { Db } from '../db/client.ts';
 import { groups, members } from '../db/schema.ts';
 import { RuleError } from '../lib/split.ts';
 import type { Invite, User } from '../lib/types.ts';
-import { loadGroups } from './groups.ts';
+import { knownUpi, loadGroups } from './groups.ts';
 
 async function findInvited(db: Db, code: string) {
   const [row] = await db
@@ -43,14 +43,23 @@ export async function acceptInvite(
     const mine = group?.members.find((member) => member.userId === user.id);
     if (mine && !mine.removed) return id;
 
+    const upi = await knownUpi(tx, user.id);
     if (mine) {
       await tx.update(members).set({ removed: false }).where(eq(members.id, mine.id));
     } else if (memberId) {
       const person = group?.members.find((member) => member.id === memberId && !member.removed);
       if (!person || person.userId) throw new RuleError('Someone has already joined with that name.');
-      await tx.update(members).set({ userId: user.id }).where(eq(members.id, memberId));
+      // Whoever added this name may have entered a UPI ID. From now on it has to come from the person.
+      await tx.update(members).set({ userId: user.id, upi }).where(eq(members.id, memberId));
     } else {
-      const row = { id: crypto.randomUUID(), groupId: id, name: user.name, userId: user.id, removed: false };
+      const row = {
+        id: crypto.randomUUID(),
+        groupId: id,
+        name: user.name,
+        userId: user.id,
+        upi,
+        removed: false,
+      };
       await tx.insert(members).values(row);
     }
     await tx

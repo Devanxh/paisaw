@@ -9,12 +9,14 @@ import { today } from '@/lib/dates';
 import { currencyDigits, parseDecimal, toDecimal } from '@/lib/money';
 import { findMe, nameOf } from '@/lib/people';
 import type { Expense, Group, Member } from '@/lib/types';
+import { findUpi, upiLink } from '@/lib/upi';
 import { AmountInput } from './AmountInput';
 import { Avatar } from './icons';
-import { Button, Field, fieldClass, FormActions, IconButton, selectClass } from './ui';
+import { PayByUpi } from './PayByUpi';
+import { Button, buttonClass, Field, fieldClass, FormActions, IconButton, selectClass } from './ui';
 import { useSave } from './useSave';
 
-type Props = { group: Group; userId: string; from?: string; to?: string; payment?: Expense };
+type Props = { groups: Group[]; group: Group; userId: string; from?: string; to?: string; payment?: Expense };
 
 /** The payment to suggest: the pair asked for, else one of yours, else the largest in the group. */
 function suggest(group: Group, userId: string, from?: string, to?: string) {
@@ -26,7 +28,7 @@ function suggest(group: Group, userId: string, from?: string, to?: string) {
   return plan.find((item) => item.from === me) ?? plan.find((item) => item.to === me) ?? plan[0];
 }
 
-export function SettleForm({ group, userId, from, to, payment }: Props) {
+export function SettleForm({ groups, group, userId, from, to, payment }: Props) {
   const digits = currencyDigits(group.currency);
   const [expenseId] = useState(() => payment?.id ?? crypto.randomUUID());
   const [baseRev] = useState(payment?.rev ?? 0);
@@ -47,7 +49,18 @@ export function SettleForm({ group, userId, from, to, payment }: Props) {
   const [amountText, setAmountText] = useState(start?.amount ? toDecimal(start.amount, digits) : '');
   const [date, setDate] = useState(payment?.date ?? today());
   const { save, saving, error, setError } = useSave();
+  const [openedUpi, setOpenedUpi] = useState(false);
   const choices = { group, userId, people };
+
+  const receiving = people.find((member) => member.id === receiver);
+  const iPay = payer === findMe(group, userId)?.id && payer !== receiver;
+  const byUpi = !payment && iPay && group.currency === 'INR' && receiving;
+  const upi = byUpi ? findUpi(groups, receiving) : null;
+  const paise = parseDecimal(amountText, digits) ?? 0;
+  const link =
+    byUpi && upi && paise > 0 ? upiLink({ upi, name: receiving.name, paise, note: group.name }) : null;
+  const onPhone = window.matchMedia('(pointer: coarse)').matches;
+  const payHere = link && onPhone && !openedUpi;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -66,6 +79,7 @@ export function SettleForm({ group, userId, from, to, payment }: Props) {
       date,
       note: '',
       method: 'exact',
+      repeat: null,
       payers: [{ memberId: payer, value: amount }],
       entries: [{ memberId: receiver, value: amount }],
     });
@@ -118,15 +132,36 @@ export function SettleForm({ group, userId, from, to, payment }: Props) {
           className={fieldClass}
         />
       </Field>
-      <FormActions error={error} note="This only keeps a record. Pay by UPI or cash.">
+      {byUpi && (
+        <PayByUpi key={receiver} group={group} receiver={receiving} upi={upi} link={link} onPhone={onPhone} />
+      )}
+      <FormActions
+        error={error}
+        note={openedUpi ? 'Once the payment has gone through, record it here.' : null}
+      >
         {payment && (
-          <Button look="danger" disabled={saving} onClick={() => void remove()}>
+          <Button look="danger" size="large" disabled={saving} onClick={() => void remove()}>
             <Trash2 className="size-4" aria-hidden /> Delete
           </Button>
         )}
-        <Button look="primary" type="submit" disabled={saving} className="flex-1">
-          {payment ? 'Save changes' : 'Record payment'}
+        <Button
+          look={payHere ? 'plain' : 'primary'}
+          size="large"
+          type="submit"
+          disabled={saving}
+          className={payHere ? '' : 'flex-1'}
+        >
+          {payment ? 'Save changes' : payHere ? 'Record' : 'Record payment'}
         </Button>
+        {payHere && (
+          <a
+            href={link}
+            onClick={() => setOpenedUpi(true)}
+            className={`${buttonClass('primary', 'large')} flex-1`}
+          >
+            Pay with UPI
+          </a>
+        )}
       </FormActions>
     </form>
   );

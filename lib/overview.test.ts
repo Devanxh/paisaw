@@ -10,6 +10,7 @@ const person = (id: string, name: string, userId: string | null): Member => ({
   name,
   userId,
   imageUrl: null,
+  upi: null,
   removed: false,
 });
 
@@ -25,6 +26,8 @@ function expense(description: string, payer: string, others: string[], amount: n
     note: '',
     method: 'equal',
     shares: buildShares(amount, 'equal', [{ memberId: payer, value: amount }], entries),
+    repeat: null,
+    repeatDay: 28,
     rev: 1,
     createdBy: payer,
     createdAt: description,

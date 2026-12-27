@@ -1,6 +1,6 @@
 'use client';
 
-import { Clock } from 'lucide-react';
+import { Clock, Repeat } from 'lucide-react';
 import { memo } from 'react';
 import { openSheet } from '@/client/navigate';
 import { findMe, objectName, payerText } from '@/lib/people';
@@ -39,6 +39,9 @@ export const ExpenseRow = memo(function ExpenseRow(props: Props) {
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate font-medium">{title}</span>
+          {expense.repeat && (
+            <Repeat className="size-3.5 shrink-0 text-quiet" role="img" aria-label="Repeats" />
+          )}
           {waiting && (
             <Clock className="size-3.5 shrink-0 text-quiet" role="img" aria-label="Waiting to be sent" />
           )}

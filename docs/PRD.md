@@ -27,7 +27,7 @@ Splitwise, and everyone agrees with the final numbers.
 ### Expenses
 
 - **Adding one takes two fields: the amount and what it was for.** You paid, it is today, and it is split
-  equally between everyone, unless you say otherwise. Those three lines stay folded until tapped.
+  equally between everyone, unless you say otherwise. Three small buttons below change that.
 - One-tap suggestions for the item, from what the group adds most.
 - Optional: who paid (one person, or several with the amount each one paid), how it is split, date,
   category and note.
@@ -56,10 +56,26 @@ Splitwise, and everyone agrees with the final numbers.
   B owes C ₹20, A pays C ₹20.
 - **Settle up:** record a full or partial payment. The app records payments; it does not move money.
 
+### Repeating expenses
+
+- An expense can repeat every week or every month, set in its details. Rent on the 31st falls on the last
+  day of shorter months.
+- The server adds each copy when it is due, the next time anyone in the group opens the app. Missed dates
+  are all added, once each.
+- Only the newest copy repeats. Editing it changes the ones after it, and deleting it stops the series.
+
+### Paying by UPI
+
+- Everyone can save their own UPI ID, used in all their groups. Until a friend joins, anyone in the group
+  can enter it for them. After that only they can change it, so no one can redirect their payments.
+- When you owe someone in rupees, Settle up opens your UPI app with the amount filled in. A computer shows a
+  QR code to scan.
+- The app can't see whether the payment went through, so you record it afterwards.
+
 ### Look
 
-- One yellow button per screen: the main action. Green is money owed to you, red is money you owe.
-- Each group has its own colour and icon.
+- Plain pages, thin lines and one large figure per screen, modelled on Mercury and Family.
+- Black is the main action. Green is money coming to you. Red is only for problems and deleting.
 - Phones get a floating Add button and sheets that swipe away. Wide screens get a sidebar with all groups,
   and who pays whom next to the expenses.
 
@@ -86,8 +102,6 @@ Splitwise, and everyone agrees with the final numbers.
 | ------------------------------------------------- | --------------------------------------------------- |
 | Android and iOS apps                              | Web only, as decided                                |
 | Receipt scanning, itemised bills                  | Amounts and Shares cover it. First to add if missed |
-| Recurring expenses                                | Useful for rent. Good second version                |
-| UPI "pay now" link when settling                  | Useful in India. Good second version                |
 | Currency conversion                               | One currency per group is enough                    |
 | Expenses outside a group                          | Make a two-person group                             |
 | Notifications, comments, bank import, admin roles | Not needed among friends                            |

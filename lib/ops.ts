@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { CATEGORY_IDS } from './categories.ts';
 import { CURRENCIES, MAX_AMOUNT } from './money.ts';
-import { type Group, SPLIT_METHODS, type User } from './types.ts';
+import { type Group, REPEATS, SPLIT_METHODS, type User } from './types.ts';
+import { UPI_PATTERN } from './upi.ts';
 
 /** Every change to a group is one of these. They wait in the browser until the server has applied them. */
 
@@ -32,6 +33,12 @@ export const opSchema = z.discriminatedUnion('type', [
     userId: z.string().max(100).nullable(),
   }),
   z.object({ ...base, type: z.literal('member.rename'), memberId: id, name }),
+  z.object({
+    ...base,
+    type: z.literal('member.setUpi'),
+    memberId: id,
+    upi: z.string().regex(UPI_PATTERN).nullable(),
+  }),
   z.object({ ...base, type: z.literal('member.remove'), memberId: id }),
   z.object({
     ...base,
@@ -44,6 +51,8 @@ export const opSchema = z.discriminatedUnion('type', [
     date: z.iso.date(),
     note: z.string().trim().max(1000),
     method: z.enum(SPLIT_METHODS),
+    /** Missing from changes made before repeating existed. */
+    repeat: z.enum(REPEATS).nullable().default(null),
     payers: z.array(z.object({ memberId: id, value: money.min(1) })).max(100),
     entries: z.array(z.object({ memberId: id, value: z.int().min(-MAX_AMOUNT).max(MAX_AMOUNT) })).max(100),
   }),

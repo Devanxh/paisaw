@@ -3,6 +3,10 @@
 export const SPLIT_METHODS = ['equal', 'exact', 'percent', 'shares', 'adjust'] as const;
 export type SplitMethod = (typeof SPLIT_METHODS)[number];
 
+/** How often an expense adds itself again. */
+export const REPEATS = ['week', 'month'] as const;
+export type Repeat = (typeof REPEATS)[number];
+
 export type Share = {
   memberId: string;
   paid: number;
@@ -22,6 +26,10 @@ export type Expense = {
   note: string;
   method: SplitMethod;
   shares: Share[];
+  /** Set only on the newest expense of a series. */
+  repeat: Repeat | null;
+  /** The day of the month the series started on. */
+  repeatDay: number;
   /** Goes up by one on every change, so an edit made against an old copy can be refused. */
   rev: number;
   createdBy: string;
@@ -36,6 +44,8 @@ export type Member = {
   name: string;
   userId: string | null;
   imageUrl: string | null;
+  /** Where to pay them. Once they have joined, only they can change it. */
+  upi: string | null;
   removed: boolean;
 };
 

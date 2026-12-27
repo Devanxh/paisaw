@@ -16,10 +16,19 @@ const BUTTON_SIZES = {
   large: 'min-h-13 px-7 text-base',
 };
 
-type ButtonProps = ComponentProps<'button'> & {
-  look?: keyof typeof BUTTONS;
-  size?: keyof typeof BUTTON_SIZES;
-};
+type Look = keyof typeof BUTTONS;
+type Size = keyof typeof BUTTON_SIZES;
+
+/** Also for links that look like a button. */
+export const buttonClass = (look: Look, size: Size) =>
+  cx(
+    'inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap',
+    'transition-[background-color,color,opacity,scale] duration-150 disabled:opacity-50 not-disabled:active:scale-[0.98]',
+    BUTTONS[look],
+    BUTTON_SIZES[size],
+  );
+
+type ButtonProps = ComponentProps<'button'> & { look?: Look; size?: Size };
 
 export function Button({
   look = 'plain',
@@ -28,19 +37,7 @@ export function Button({
   type = 'button',
   ...props
 }: ButtonProps) {
-  return (
-    <button
-      type={type}
-      className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap',
-        'transition-[background-color,color,opacity,scale] duration-150 disabled:opacity-50 not-disabled:active:scale-[0.98]',
-        BUTTONS[look],
-        BUTTON_SIZES[size],
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <button type={type} className={cx(buttonClass(look, size), className)} {...props} />;
 }
 
 export function IconButton({ label, className, ...props }: ComponentProps<'button'> & { label: string }) {

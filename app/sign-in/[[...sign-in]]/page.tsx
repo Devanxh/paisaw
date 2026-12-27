@@ -23,7 +23,7 @@ export default function SignInPage() {
       <div className="text-center">
         <Logo className="mx-auto size-12" />
         <h1 className="mt-6 text-4xl font-medium tracking-[-0.04em]">Split it evenly</h1>
-        <p className="mt-2.5 text-quiet">Trips and household expenses, shared with friends.</p>
+        <p className="mt-2.5 text-balance text-quiet">Trips and household expenses, shared with friends.</p>
       </div>
       <SignIn path="/sign-in" signUpUrl="/sign-in" withSignUp appearance={appearance} />
     </main>

@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { SplitMethod } from '../lib/types.ts';
+import type { Repeat, SplitMethod } from '../lib/types.ts';
 
 const money = (name: string) => bigint(name, { mode: 'number' });
 const time = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
@@ -51,6 +51,7 @@ export const members = pgTable(
     position: integer('position').generatedAlwaysAsIdentity(),
     name: text('name').notNull(),
     userId: text('user_id').references(() => users.id),
+    upi: text('upi'),
     removed: boolean('removed').notNull(),
   },
   (table) => [
@@ -73,6 +74,8 @@ export const expenses = pgTable(
     date: date('date', { mode: 'string' }).notNull(),
     note: text('note').notNull(),
     method: text('method').$type<SplitMethod>().notNull(),
+    repeat: text('repeat').$type<Repeat>(),
+    repeatDay: integer('repeat_day').notNull().default(1),
     rev: integer('rev').notNull(),
     createdBy: uuid('created_by')
       .notNull()

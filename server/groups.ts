@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { expenses, expenseShares, groups, members, users } from '../db/schema.ts';
 import type { Group, Share } from '../lib/types.ts';
@@ -11,6 +11,16 @@ function groupBy<Item>(items: Item[], key: (item: Item) => string): Map<string, 
     else result.set(key(item), [item]);
   }
   return result;
+}
+
+/** The UPI ID someone already uses in another group, for when they are added to a new one. */
+export async function knownUpi(db: Db, userId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ upi: members.upi })
+    .from(members)
+    .where(and(eq(members.userId, userId), isNotNull(members.upi)))
+    .limit(1);
+  return row?.upi ?? null;
 }
 
 const toIso = (time: string) => new Date(time).toISOString();
@@ -52,6 +62,7 @@ export async function loadGroups(db: Db, ids: string[], expenseId?: string | nul
       name: member.name,
       userId: member.userId,
       imageUrl,
+      upi: member.upi,
       removed: member.removed,
     })),
     expenses: (expensesOf.get(group.id) ?? []).map(({ groupId: _groupId, ...expense }) => ({

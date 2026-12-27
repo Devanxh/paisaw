@@ -1,7 +1,7 @@
 import { today } from './dates.ts';
 import type { OpOf } from './ops.ts';
 import type { Entry } from './split.ts';
-import type { Expense, SplitMethod } from './types.ts';
+import type { Expense, Repeat, SplitMethod } from './types.ts';
 
 /** What the expense form starts from: a new expense, a saved one, or a change that was refused. */
 export type Draft = {
@@ -13,6 +13,7 @@ export type Draft = {
   date: string;
   note: string;
   method: SplitMethod;
+  repeat: Repeat | null;
   payers: Entry[];
   entries: Entry[];
 };
@@ -27,6 +28,7 @@ export function newDraft(myId: string, memberIds: string[]): Draft {
     date: today(),
     note: '',
     method: 'equal',
+    repeat: null,
     payers: [{ memberId: myId, value: 0 }],
     entries: memberIds.map((memberId) => ({ memberId, value: 1 })),
   };
@@ -37,6 +39,7 @@ export function draftFromExpense(expense: Expense): Draft {
     ...expense,
     expenseId: expense.id,
     baseRev: expense.rev,
+    repeat: expense.repeat ?? null,
     payers: expense.shares
       .filter((share) => share.paid > 0)
       .map((share) => ({ memberId: share.memberId, value: share.paid })),
@@ -51,6 +54,7 @@ export function draftFromRefused(op: OpOf<'expense.save'>, current: Expense | un
   const usable = current && !current.deleted;
   return {
     ...op,
+    repeat: op.repeat ?? null,
     expenseId: usable ? op.expenseId : crypto.randomUUID(),
     baseRev: usable ? current.rev : 0,
   };

@@ -28,9 +28,19 @@ export function applyOp(group: Group | null, op: Op, user: User, now: string): G
       return addMember(group, op);
     case 'member.rename':
       return changeMember(group, op.memberId, { name: op.name });
+    case 'member.setUpi': {
+      const member = group.members.find((item) => item.id === op.memberId);
+      if (member?.userId && member.userId !== user.id) {
+        throw new RuleError(`Only ${member.name} can change their UPI ID.`);
+      }
+      return changeMember(group, op.memberId, { upi: op.upi });
+    }
     case 'member.remove':
       if ((netBalances(group).get(op.memberId) ?? 0) !== 0) {
         throw new RuleError('Settle this person’s balance before removing them.');
+      }
+      if (group.expenses.some((item) => item.repeat && !item.deleted && isOn(item, op.memberId))) {
+        throw new RuleError('This person is on a repeating expense. Change or stop that first.');
       }
       return changeMember(group, op.memberId, { removed: true });
     case 'expense.save':
@@ -43,6 +53,8 @@ export function applyOp(group: Group | null, op: Op, user: User, now: string): G
       return putExpense(group, {
         ...expense,
         deleted,
+        // Bringing back a series after a while would add every date it missed.
+        repeat: deleted || expense.updatedAt.slice(0, 10) === now.slice(0, 10) ? expense.repeat : null,
         rev: expense.rev + 1,
         updatedBy: me.id,
         updatedAt: now,
@@ -50,6 +62,9 @@ export function applyOp(group: Group | null, op: Op, user: User, now: string): G
     }
   }
 }
+
+const isOn = (expense: Expense, memberId: string) =>
+  expense.shares.some((share) => share.memberId === memberId);
 
 function createGroup(op: OpOf<'group.create'>, user: User): Group {
   return {
@@ -61,7 +76,16 @@ function createGroup(op: OpOf<'group.create'>, user: User): Group {
     ownerId: user.id,
     inviteCode: null,
     version: 0,
-    members: [{ id: op.memberId, name: user.name, userId: user.id, imageUrl: user.imageUrl, removed: false }],
+    members: [
+      {
+        id: op.memberId,
+        name: user.name,
+        userId: user.id,
+        imageUrl: user.imageUrl,
+        upi: null,
+        removed: false,
+      },
+    ],
     expenses: [],
   };
 }
@@ -79,6 +103,7 @@ function addMember(group: Group, op: OpOf<'member.add'>): Group {
     name: op.name,
     userId: op.userId,
     imageUrl: null,
+    upi: null,
     removed: false,
   };
   return { ...group, members: [...group.members, member] };
@@ -131,6 +156,8 @@ function saveExpense(group: Group, op: OpOf<'expense.save'>, me: Member, now: st
     note: op.note,
     method: op.method,
     shares,
+    repeat: op.repeat ?? null,
+    repeatDay: before?.date === op.date && before.repeat ? before.repeatDay : Number(op.date.slice(-2)),
     rev: op.baseRev + 1,
     createdBy: before?.createdBy ?? me.id,
     createdAt: before?.createdAt ?? now,

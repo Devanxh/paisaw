@@ -21,6 +21,8 @@ function describe(op: Op, group: Group | undefined): string {
       return `Adding ${op.name}`;
     case 'member.rename':
       return `Renaming someone to ${op.name}`;
+    case 'member.setUpi':
+      return 'Changing a UPI ID';
     case 'member.remove':
       return `Removing ${group?.members.find((member) => member.id === op.memberId)?.name ?? 'someone'}`;
     case 'group.create':

@@ -46,6 +46,7 @@ export function ExpenseForm({ group, userId, draft, editing = false, switcher, o
   const [amountText, setAmountText] = useState(start.amount === null ? '' : toDecimal(start.amount, digits));
   const [date, setDate] = useState(start.date);
   const [note, setNote] = useState(start.note);
+  const [repeat, setRepeat] = useState(start.repeat);
   const [chosenCategory, setChosenCategory] = useState(start.category);
   const [payer, setPayer] = useState(
     start.payers.length === 1 ? (start.payers[0]?.memberId ?? SEVERAL) : SEVERAL,
@@ -114,6 +115,7 @@ export function ExpenseForm({ group, userId, draft, editing = false, switcher, o
         date,
         note: note.trim(),
         method,
+        repeat,
         payers: paid,
         entries: split,
       });
@@ -177,6 +179,8 @@ export function ExpenseForm({ group, userId, draft, editing = false, switcher, o
         onTyped={setTyped}
         date={date}
         onDate={setDate}
+        repeat={repeat}
+        onRepeat={setRepeat}
         category={category}
         onCategory={setChosenCategory}
         note={note}

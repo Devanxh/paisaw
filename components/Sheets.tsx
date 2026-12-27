@@ -16,6 +16,7 @@ import { Refused } from './Refused';
 import { SettleForm } from './SettleForm';
 import { Sheet } from './Sheet';
 import { Empty } from './ui';
+import { UpiForm } from './UpiForm';
 
 type Props = { sheet: string | null; groups: Group[]; group: Group | undefined; user: User };
 type Content = { title: string; body: ReactNode };
@@ -40,6 +41,9 @@ function useContent(sheet: string, { groups, group, user }: Omit<Props, 'sheet'>
 
   if (name === 'new-group')
     return { title: 'New group', body: <NewGroup groups={groups} userId={user.id} /> };
+  if (name === 'upi') {
+    return { title: 'Your UPI ID', body: <UpiForm groups={groups} userId={user.id} /> };
+  }
   if (name === 'refused') {
     return { title: 'Changes that couldn’t be saved', body: <Refused groups={groups} /> };
   }
@@ -73,13 +77,16 @@ function useContent(sheet: string, { groups, group, user }: Omit<Props, 'sheet'>
       return { title: 'Group settings', body: <GroupSettings group={group} groups={groups} me={me} /> };
     }
     if (name === 'settle') {
-      const body = <SettleForm group={group} userId={user.id} from={first} to={second} />;
+      const body = <SettleForm groups={groups} group={group} userId={user.id} from={first} to={second} />;
       return { title: 'Settle up', body };
     }
     const expense = group.expenses.find(({ id }) => id === first);
     if (expense && !expense.deleted) {
       if (expense.kind === 'payment') {
-        return { title: 'Payment', body: <SettleForm group={group} userId={user.id} payment={expense} /> };
+        return {
+          title: 'Payment',
+          body: <SettleForm groups={groups} group={group} userId={user.id} payment={expense} />,
+        };
       }
       if (name === 'edit') {
         const draft = draftFromExpense(expense);

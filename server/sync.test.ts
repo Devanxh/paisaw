@@ -7,6 +7,7 @@ import { netBalances } from '../lib/balances.ts';
 import type { OpInput } from '../lib/ops.ts';
 import type { Group, User } from '../lib/types.ts';
 import { acceptInvite, readInvite } from './invites.ts';
+import { addDueExpenses } from './repeat.ts';
 import { sync } from './sync.ts';
 
 const asha: User = { id: 'user_asha', name: 'Asha', imageUrl: null };
@@ -45,6 +46,7 @@ const dinner = (expenseId: string, change: Partial<Extract<OpInput, { type: 'exp
     date: '2026-12-28',
     note: '',
     method: 'equal',
+    repeat: null,
     payers: [{ memberId: ashaId, value: 1001 }],
     entries: [
       { memberId: ashaId, value: 1 },
@@ -198,4 +200,54 @@ test('only the owner can delete a group', async () => {
   assert.match((await send(ravi, op({ type: 'group.delete', groupId })))[0] ?? '', /Only the person/);
   assert.deepEqual(await send(asha, op({ type: 'group.delete', groupId })), [null]);
   assert.deepEqual((await sync(db, ravi, { ops: [], known: {} })).groupIds, []);
+});
+
+const rent = (date: string, expenseId: string = crypto.randomUUID(), baseRev = 0) =>
+  dinner(expenseId, { description: 'Rent', category: 'rent', date, repeat: 'month', baseRev });
+const daysOf = (group: Group) =>
+  group.expenses
+    .toSorted((a, b) => a.date.localeCompare(b.date))
+    .map(({ date, repeat }) => `${date}${repeat ? ' repeats' : ''}`);
+
+test('a repeating expense is added on each due date, once, and only the newest repeats', async () => {
+  await raviJoins();
+  assert.deepEqual(await send(asha, rent('2099-01-31')), [null]);
+  await Promise.all([addDueExpenses(db, asha, '2099-03-31'), addDueExpenses(db, ravi, '2099-03-31')]);
+  await addDueExpenses(db, asha, '2099-03-31');
+  const group = await read(asha);
+  assert.deepEqual(daysOf(group), ['2099-01-31', '2099-02-28', '2099-03-31 repeats']);
+  assert.equal(netBalances(group).get(ashaId), 1500);
+});
+
+test('an edit made offline before the next copy arrived can’t start a second series', async () => {
+  await raviJoins();
+  const expenseId = crypto.randomUUID();
+  await send(asha, rent('2099-01-01', expenseId));
+  await addDueExpenses(db, asha, '2099-02-01');
+  const [error] = await send(ravi, rent('2099-01-01', expenseId, 1));
+  assert.match(error ?? '', /changed this expense first/);
+});
+
+test('deleting the newest copy stops the series', async () => {
+  const expenseId = crypto.randomUUID();
+  await send(asha, rent('2099-01-01', expenseId));
+  await send(asha, op({ type: 'expense.delete', groupId, expenseId, baseRev: 1 }));
+  await addDueExpenses(db, asha, '2099-06-01');
+  assert.equal((await read(asha)).expenses.length, 1);
+});
+
+test('only the person can change their own UPI ID, and it follows them to a new group', async () => {
+  await raviJoins();
+  const setUpi = (memberId: string, upi: string) => op({ type: 'member.setUpi', groupId, memberId, upi });
+  const [error] = await send(asha, setUpi(raviId, 'thief@bank'));
+  assert.match(error ?? '', /Only Ravi/);
+  assert.deepEqual(await send(ravi, setUpi(raviId, 'ravi@okaxis')), [null]);
+  const [bad] = await send(ravi, setUpi(raviId, 'not a upi id'));
+  assert.ok(bad);
+
+  const other = { groupId: crypto.randomUUID(), memberId: crypto.randomUUID() };
+  await send(ravi, op({ type: 'group.create', ...other, name: 'Flat', icon: '🏠', currency: 'INR' }));
+  const { changed } = await sync(db, ravi, { ops: [], known: {} });
+  const created = changed.find((group) => group.id === other.groupId);
+  assert.equal(created?.members[0]?.upi, 'ravi@okaxis');
 });

@@ -1,13 +1,15 @@
 'use client';
 
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Repeat, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { closeSheet, openSheet } from '@/client/navigate';
 import { categoryLabel } from '@/lib/categories';
 import { dayLabel } from '@/lib/dates';
 import { nameOf, objectName } from '@/lib/people';
+import { nextDate } from '@/lib/repeat';
 import type { Expense, Group } from '@/lib/types';
 import { Avatar, CategoryTile } from './icons';
+import { REPEAT_NAMES } from './MoreOptions';
 import { BigMoney, Button, FormActions, Money } from './ui';
 import { useSave } from './useSave';
 
@@ -76,6 +78,14 @@ export function ExpenseDetails({
       </ul>
 
       {expense.note && <p className="rounded-2xl bg-sunken px-4 py-3 whitespace-pre-wrap">{expense.note}</p>}
+
+      {expense.repeat && (
+        <p className="flex items-center gap-2 text-sm">
+          <Repeat className="size-4 shrink-0 text-quiet" aria-hidden />
+          {REPEAT_NAMES[expense.repeat]}. Next on{' '}
+          {dayLabel(nextDate(expense.date, expense.repeat, expense.repeatDay))}.
+        </p>
+      )}
 
       <p className="text-sm text-quiet">
         Added by {objectName(group, expense.createdBy, userId)},{' '}
