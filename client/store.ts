@@ -102,13 +102,25 @@ async function open(userId?: string): Promise<void> {
   }
 }
 
-/** Makes a change. It shows at once and is sent when possible. Throws RuleError if it isn't allowed. */
-export async function change(input: OpInput): Promise<void> {
-  if (!local || !state.user) throw new RuleError('Your groups are still loading.');
-  const op = { ...input, id: crypto.randomUUID(), at: new Date().toISOString() } as Op;
-  const group = state.groups?.find((item) => item.id === op.groupId) ?? null;
-  applyOp(group, op, state.user, op.at);
-  await local.add('pending', { op, error: null });
+/**
+ * Makes changes, all or none of them. They show at once and are sent when possible. Throws RuleError if
+ * one isn't allowed.
+ */
+export async function change(...inputs: OpInput[]): Promise<void> {
+  const { user, groups } = state;
+  if (!local || !user) throw new RuleError('Your groups are still loading.');
+  const now = Date.now();
+  const current = new Map(groups?.map((group) => [group.id, group]));
+  const ops = inputs.map((input, index) => {
+    // A millisecond apart, so that things added together keep their order.
+    const op = { ...input, id: crypto.randomUUID(), at: new Date(now + index).toISOString() } as Op;
+    const next = applyOp(current.get(op.groupId) ?? null, op, user, op.at);
+    if (next) current.set(op.groupId, next);
+    else current.delete(op.groupId);
+    return op;
+  });
+  const tx = local.transaction('pending', 'readwrite');
+  await Promise.all([...ops.map((op) => tx.store.add({ op, error: null })), tx.done]);
   await refresh();
   otherTabs?.postMessage('changed');
   void sync();

@@ -16,7 +16,7 @@ const PARTS = [
   },
   {
     title: 'What stays on your device',
-    text: 'A copy of your groups, so that the app opens without internet. Signing out erases it. Photos of bills are read on your device and are never uploaded.',
+    text: 'A copy of your groups, so that the app opens without internet. Signing out erases it. Photos of bills are read on your device and are never uploaded. So are files from Splitwise, and only the group made from one is saved.',
   },
   {
     title: 'Other services',
