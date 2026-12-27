@@ -21,7 +21,7 @@ export function AccountMenu({ user, signedIn, showName = false }: Props) {
     setLeaving(true);
     await signOut(async () => {
       await eraseLocal();
-      window.location.assign('/sign-in');
+      window.location.assign('/');
     });
   };
 

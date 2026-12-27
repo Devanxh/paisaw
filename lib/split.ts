@@ -1,4 +1,4 @@
-import type { Share, SplitMethod } from './types.ts';
+import type { Item, Share, SplitMethod } from './types.ts';
 
 export type Entry = { memberId: string; value: number };
 
@@ -8,8 +8,8 @@ export class RuleError extends Error {}
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
 /** Divides a total by weight. Leftover units go to the largest remainders, then in order. */
-export function divide(total: number, weights: number[]): number[] {
-  const weightSum = BigInt(sum(weights));
+export function divide(total: number, weights: (number | bigint)[]): number[] {
+  const weightSum = weights.reduce<bigint>((all, weight) => all + BigInt(weight), 0n);
   const parts = weights.map((weight, index) => {
     const product = BigInt(total) * BigInt(weight);
     return { index, whole: Number(product / weightSum), rest: product % weightSum };
@@ -40,6 +40,7 @@ export function splitAmount(amount: number, method: SplitMethod, entries: Entry[
         values.map(() => 1),
       );
     case 'exact':
+    case 'items':
       if (total !== amount) throw new RuleError('The amounts must add up to the total.');
       return values;
     case 'percent':
@@ -59,6 +60,31 @@ export function splitAmount(amount: number, method: SplitMethod, entries: Entry[
       return owed;
     }
   }
+}
+
+const gcd = (a: bigint, b: bigint): bigint => (b === 0n ? a : gcd(b, a % b));
+
+/**
+ * What each person owes for a bill split line by line. Whatever the lines don't cover, such as tax, a
+ * tip or a discount, is shared in proportion to what each person had.
+ */
+export function itemEntries(amount: number, items: Item[]): Entry[] {
+  if (items.length === 0) throw new RuleError('Add at least one item from the bill.');
+  if (items.some((item) => item.memberIds.length === 0)) {
+    throw new RuleError('Choose who had each item.');
+  }
+  // A common multiple of the head counts keeps every person's part a whole number.
+  const multiple = items.reduce((found, { memberIds }) => {
+    const count = BigInt(memberIds.length);
+    return (found * count) / gcd(found, count);
+  }, 1n);
+  const parts = new Map<string, bigint>();
+  for (const item of items) {
+    const part = (BigInt(item.amount) * multiple) / BigInt(item.memberIds.length);
+    for (const id of item.memberIds) parts.set(id, (parts.get(id) ?? 0n) + part);
+  }
+  const owed = divide(amount, [...parts.values()]);
+  return [...parts.keys()].map((memberId, index) => ({ memberId, value: owed[index] ?? 0 }));
 }
 
 export function buildShares(amount: number, method: SplitMethod, payers: Entry[], entries: Entry[]): Share[] {

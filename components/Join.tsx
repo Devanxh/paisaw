@@ -22,7 +22,7 @@ export function Join() {
     if (!signedIn) return;
     callApi<Invite>(`/api/join?code=${encodeURIComponent(code)}`).then(
       (found) => {
-        if (found.joined) window.location.replace(`/?g=${found.groupId}`);
+        if (found.joined) window.location.replace(`/app?g=${found.groupId}`);
         else setInvite(found);
       },
       (problem) => setError(messageOf(problem)),
@@ -34,7 +34,7 @@ export function Join() {
     setError(null);
     try {
       const { groupId } = await callApi<{ groupId: string }>('/api/join', { code, memberId });
-      window.location.replace(`/?g=${groupId}`);
+      window.location.replace(`/app?g=${groupId}`);
     } catch (problem) {
       setError(messageOf(problem));
       setJoining(false);
@@ -47,7 +47,7 @@ export function Join() {
       <Empty
         title="Couldn’t open this invite"
         text={error}
-        action={<Button onClick={() => window.location.assign('/')}>Go to your groups</Button>}
+        action={<Button onClick={() => window.location.assign('/app')}>Go to your groups</Button>}
       />
     );
   }
@@ -55,7 +55,7 @@ export function Join() {
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
       <div>
         <GroupTile icon={invite.icon} size="large" />
-        <h1 className="mt-4 text-3xl font-medium tracking-[-0.03em]">Join {invite.name}</h1>
+        <h1 className="mt-4 font-display text-3xl font-semibold tracking-[-0.01em]">Join {invite.name}</h1>
         {invite.unclaimed.length > 0 && (
           <>
             <p className="mt-1 text-quiet">Which of these is you?</p>

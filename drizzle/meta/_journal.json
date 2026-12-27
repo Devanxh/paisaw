@@ -15,6 +15,13 @@
       "when": 1798405067086,
       "tag": "0001_repeat_and_upi",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798409442064,
+      "tag": "0002_items_currency_history",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { deleteDB } from 'idb';
 import { useSyncExternalStore } from 'react';
 import { applyOp } from '@/lib/apply';
+import { USER_KEY } from '@/lib/brand';
 import type { Op, OpInput, SyncResponse } from '@/lib/ops';
 import { RuleError } from '@/lib/split';
 import type { Group, User } from '@/lib/types';
@@ -19,14 +20,13 @@ type State = {
   syncError: string | null;
 };
 
-const USER_KEY = 'evenly-user';
 const EMPTY: State = { user: null, groups: null, pending: [], syncError: null };
 const MAX_OPS_PER_SYNC = 100;
 
 let state = EMPTY;
 let local: LocalDb | null = null;
 const listeners = new Set<() => void>();
-const otherTabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('evenly');
+const otherTabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('paisaw');
 
 function setState(update: Partial<State>): void {
   state = { ...state, ...update };
@@ -134,7 +134,7 @@ export function sync(): Promise<void> {
     do {
       again = false;
       // Only one tab sends at a time.
-      await navigator.locks.request('evenly-sync', syncOnce);
+      await navigator.locks.request('paisaw-sync', syncOnce);
     } while (again);
   })().finally(() => {
     running = null;

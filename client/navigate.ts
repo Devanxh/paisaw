@@ -1,7 +1,9 @@
 /**
- * The whole app is one static page and the URL says what to show: ?g=<group>&tab=<tab>&sheet=<sheet>.
+ * The whole app is one static page and the URL says what to show: /app?g=<group>&tab=<tab>&sheet=<sheet>.
  * Moving around never calls the server, which keeps it instant and lets it work offline.
  */
+const APP = '/app';
+
 type Params = Record<string, string | null>;
 
 let sheetsOpened = 0;
@@ -13,21 +15,21 @@ function urlWith(params: Params): string {
     else search.set(key, value);
   }
   const query = search.toString();
-  return query ? `/?${query}` : '/';
+  return query ? `${APP}?${query}` : APP;
 }
 
 export function goHome(): void {
-  window.history.pushState(null, '', '/');
+  window.history.pushState(null, '', APP);
 }
 
 /** For a group just made: takes the place of the form, so going back doesn't reopen it. */
 export function showNewGroup(id: string): void {
   sheetsOpened = 0;
-  window.history.replaceState(null, '', `/?g=${id}`);
+  window.history.replaceState(null, '', `${APP}?g=${id}`);
 }
 
 export function openGroup(id: string, tab?: string): void {
-  window.history.pushState(null, '', `/?g=${id}${tab ? `&tab=${tab}` : ''}`);
+  window.history.pushState(null, '', `${APP}?g=${id}${tab ? `&tab=${tab}` : ''}`);
   window.scrollTo(0, 0);
 }
 

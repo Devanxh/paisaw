@@ -12,6 +12,12 @@ const money = z.int().min(0).max(MAX_AMOUNT);
 const base = { id, groupId: id, at: z.iso.datetime() };
 const revision = { expenseId: id, baseRev: z.int().min(0) };
 
+const item = z.object({
+  name: z.string().trim().max(80),
+  amount: money.min(1),
+  memberIds: z.array(id).min(1).max(100),
+});
+
 const details = { name, icon: z.string().min(1).max(16) };
 
 export const opSchema = z.discriminatedUnion('type', [
@@ -53,11 +59,23 @@ export const opSchema = z.discriminatedUnion('type', [
     method: z.enum(SPLIT_METHODS),
     /** Missing from changes made before repeating existed. */
     repeat: z.enum(REPEATS).nullable().default(null),
+    items: z.array(item).min(1).max(100).nullable().default(null),
+    spent: z
+      .object({ currency: z.enum(CURRENCIES), amount: money.min(1), rate: z.number().positive() })
+      .nullable()
+      .default(null),
     payers: z.array(z.object({ memberId: id, value: money.min(1) })).max(100),
     entries: z.array(z.object({ memberId: id, value: z.int().min(-MAX_AMOUNT).max(MAX_AMOUNT) })).max(100),
   }),
   z.object({ ...base, ...revision, type: z.literal('expense.delete') }),
   z.object({ ...base, ...revision, type: z.literal('expense.restore') }),
+  z.object({
+    ...base,
+    type: z.literal('comment.add'),
+    expenseId: id,
+    text: z.string().trim().min(1).max(500),
+  }),
+  z.object({ ...base, type: z.literal('comment.delete'), expenseId: id, commentId: id }),
 ]);
 
 export type Op = z.infer<typeof opSchema>;

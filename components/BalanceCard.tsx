@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Friend } from '@/lib/overview';
+import SpotlightCard from './bits/SpotlightCard';
 import { hueStyle } from './icons';
 import { Scale } from './Scale';
-import { BigMoney, Money } from './ui';
+import { RollingMoney } from './RollingMoney';
+import { Money } from './ui';
 
 type Props = {
   friends: Friend[];
@@ -37,18 +39,30 @@ export function BalanceCard({ friends, currency, hue, children }: Props) {
   const long = Math.abs(net) >= 1_000_000;
 
   return (
-    <section
+    <SpotlightCard
+      role="region"
       aria-label="Your balance"
-      style={hue === undefined ? undefined : hueStyle(hue)}
-      className={`@container min-w-0 rounded-[1.75rem] p-6 text-white ${hue === undefined ? 'bg-brand' : 'solid'}`}
+      spotlightColor="#ffffff"
+      spotlightSize={420}
+      style={
+        {
+          ...(hue !== undefined && hueStyle(hue)),
+          '--spotlight-card-surface': hue === undefined ? 'var(--brand)' : 'oklch(0.47 0.14 var(--hue))',
+          '--spotlight-card-border': 'transparent',
+          '--spotlight-card-shadow': 'none',
+        } as CSSProperties
+      }
+      className="@container min-w-0 rounded-[1.75rem]! p-6! text-white"
     >
       <div className="grid gap-x-6 gap-y-4 @md:grid-cols-[auto_minmax(11rem,1fr)]">
         <div className="flex min-w-0 flex-col justify-center">
           <p className="font-medium text-white/90">{HEADINGS[here.length === 0 ? 'none' : direction(net)]}</p>
           {here.length === 0 ? (
-            <p className="mt-1 text-5xl leading-[1.1] font-semibold tracking-[-0.04em]">All even</p>
+            <p className="mt-1 font-display text-5xl leading-[1.1] font-semibold tracking-[-0.025em]">
+              All even
+            </p>
           ) : (
-            <BigMoney
+            <RollingMoney
               amount={Math.abs(net)}
               currency={currency}
               className={`mt-1 leading-[1.1] ${long ? 'text-[clamp(2.5rem,9cqi,4rem)]' : 'text-[clamp(3.25rem,14cqi,5rem)]'}`}
@@ -78,6 +92,6 @@ export function BalanceCard({ friends, currency, hue, children }: Props) {
           </p>
         </div>
       </div>
-    </section>
+    </SpotlightCard>
   );
 }

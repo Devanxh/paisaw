@@ -1,11 +1,14 @@
 import type { MetadataRoute } from 'next';
+import { APP_NAME, DESCRIPTION } from '@/lib/brand';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Evenly',
-    short_name: 'Evenly',
-    description: 'Split trips and household expenses with friends.',
-    start_url: '/',
+    id: '/app',
+    name: APP_NAME,
+    short_name: APP_NAME,
+    description: DESCRIPTION,
+    start_url: '/app',
+    scope: '/',
     display: 'standalone',
     background_color: '#f3f3f8',
     theme_color: '#f3f3f8',

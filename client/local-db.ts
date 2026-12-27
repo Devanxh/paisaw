@@ -13,7 +13,7 @@ interface Schema extends DBSchema {
 export type LocalDb = IDBPDatabase<Schema>;
 
 /** Each account has its own database, so two people sharing a computer never mix. */
-export const databaseName = (userId: string) => `evenly-${userId}`;
+export const databaseName = (userId: string) => `paisaw-${userId}`;
 
 export function openLocal(userId: string): Promise<LocalDb> {
   return openDB<Schema>(databaseName(userId), 1, {

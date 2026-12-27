@@ -80,6 +80,8 @@ export function SettleForm({ groups, group, userId, from, to, payment }: Props) 
       note: '',
       method: 'exact',
       repeat: null,
+      items: null,
+      spent: null,
       payers: [{ memberId: payer, value: amount }],
       entries: [{ memberId: receiver, value: amount }],
     });

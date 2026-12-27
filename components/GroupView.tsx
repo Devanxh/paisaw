@@ -39,7 +39,7 @@ export const GroupView = memo(function GroupView({ group, userId, tab }: Props) 
           <ArrowLeft className="size-5" />
         </IconButton>
         <GroupTile icon={group.icon} size="small" />
-        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight lg:text-2xl">
+        <h1 className="min-w-0 flex-1 truncate font-display text-xl font-semibold tracking-[-0.01em] lg:text-[1.75rem]">
           {group.name}
         </h1>
         <button

@@ -3,6 +3,7 @@
 import { Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { openExpense, openSheet } from '@/client/navigate';
+import { APP_NAME } from '@/lib/brand';
 import { mainCurrency } from '@/lib/insights';
 import { byLastUsed, friendBalances, latestExpenses, myBalance } from '@/lib/overview';
 import type { Group, User } from '@/lib/types';
@@ -37,8 +38,8 @@ export function Home({ groups, user, signedIn }: { groups: Group[]; user: User; 
     <main className="mx-auto max-w-xl px-4 pb-32 lg:max-w-7xl lg:px-6 lg:pb-8">
       <header className="flex min-h-16 items-center gap-2.5 lg:min-h-20">
         <Logo className="size-8 lg:hidden" />
-        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight lg:text-2xl">
-          <span className="lg:hidden">Evenly</span>
+        <h1 className="min-w-0 flex-1 truncate font-display text-xl font-semibold tracking-[-0.01em] lg:text-[1.75rem]">
+          <span className="lg:hidden">{APP_NAME}</span>
           <span className="max-lg:hidden">Hi, {user.name.split(' ')[0]}</span>
         </h1>
         {latest && (
@@ -109,7 +110,7 @@ function Welcome({ userId, wide }: { userId: string; wide: boolean }) {
       <section className="flex flex-col items-center justify-center gap-6 rounded-[1.75rem] bg-brand px-6 py-14 text-center text-white">
         <Scale friends={[]} />
         <div>
-          <h2 className="text-3xl font-semibold tracking-tight">Start with a group</h2>
+          <h2 className="font-display text-3xl font-semibold tracking-[-0.01em]">Start with a group</h2>
           <p className="mx-auto mt-2 max-w-sm text-pretty text-white/90">
             Make one for a trip, a flat or a night out, then add the people you split with.
           </p>

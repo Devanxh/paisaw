@@ -1,7 +1,8 @@
 import { netBalances } from './balances.ts';
+import { changesBetween } from './history.ts';
 import type { Op, OpOf } from './ops.ts';
-import { buildShares, RuleError } from './split.ts';
-import type { Expense, Group, Member, User } from './types.ts';
+import { buildShares, itemEntries, RuleError } from './split.ts';
+import type { Expense, ExpenseEvent, Group, Member, User } from './types.ts';
 
 /**
  * The rules for every change. The browser uses this to show a change at once, and the server uses it
@@ -58,9 +59,36 @@ export function applyOp(group: Group | null, op: Op, user: User, now: string): G
         rev: expense.rev + 1,
         updatedBy: me.id,
         updatedAt: now,
+        events: [
+          ...expense.events,
+          { id: op.id, memberId: me.id, at: now, kind: deleted ? 'delete' : 'restore' },
+        ],
       });
     }
+    case 'comment.add':
+      return changeEvents(group, op.expenseId, (events) => [
+        ...events,
+        { id: op.id, memberId: me.id, at: now, kind: 'comment', text: op.text },
+      ]);
+    case 'comment.delete':
+      return changeEvents(group, op.expenseId, (events) => {
+        const comment = events.find((event) => event.id === op.commentId);
+        if (comment?.kind !== 'comment') throw new RuleError('This comment no longer exists.');
+        if (comment.memberId !== me.id) throw new RuleError('You can only delete your own comments.');
+        return events.filter((event) => event !== comment);
+      });
   }
+}
+
+/** Comments leave the revision alone, so writing one never gets in the way of someone's edit. */
+function changeEvents(
+  group: Group,
+  expenseId: string,
+  change: (events: ExpenseEvent[]) => ExpenseEvent[],
+): Group {
+  const expense = group.expenses.find((item) => item.id === expenseId);
+  if (!expense || expense.deleted) throw new RuleError('This expense no longer exists.');
+  return putExpense(group, { ...expense, events: change(expense.events) });
 }
 
 const isOn = (expense: Expense, memberId: string) =>
@@ -134,7 +162,14 @@ function saveExpense(group: Group, op: OpOf<'expense.save'>, me: Member, now: st
   if (!before && op.baseRev !== 0) throw new RuleError('This expense no longer exists.');
   if (before?.deleted) throw new RuleError('This expense was deleted.');
 
-  const shares = buildShares(op.amount, op.method, op.payers, op.entries);
+  const items = op.method === 'items' ? (op.items ?? []) : null;
+  const shares = buildShares(
+    op.amount,
+    op.method,
+    op.payers,
+    items ? itemEntries(op.amount, items) : op.entries,
+  );
+  if (op.spent?.currency === group.currency) throw new RuleError('Choose a currency other than the group’s.');
   // Someone who has left can stay on an old expense, but can't be added to one.
   const allowed = new Set([
     ...group.members.filter((member) => !member.removed).map((member) => member.id),
@@ -146,7 +181,7 @@ function saveExpense(group: Group, op: OpOf<'expense.save'>, me: Member, now: st
   if (op.kind === 'payment' && (shares.length !== 2 || op.payers.length !== 1)) {
     throw new RuleError('A payment is from one person to another.');
   }
-  return {
+  const after: Expense = {
     id: op.expenseId,
     kind: op.kind,
     description: op.description,
@@ -156,6 +191,9 @@ function saveExpense(group: Group, op: OpOf<'expense.save'>, me: Member, now: st
     note: op.note,
     method: op.method,
     shares,
+    items,
+    spent: op.spent ?? null,
+    events: before?.events ?? [],
     repeat: op.repeat ?? null,
     repeatDay: before?.date === op.date && before.repeat ? before.repeatDay : Number(op.date.slice(-2)),
     rev: op.baseRev + 1,
@@ -164,6 +202,12 @@ function saveExpense(group: Group, op: OpOf<'expense.save'>, me: Member, now: st
     updatedBy: me.id,
     updatedAt: now,
     deleted: false,
+  };
+  const changes = before ? changesBetween(before, after) : [];
+  if (changes.length === 0) return after;
+  return {
+    ...after,
+    events: [...after.events, { id: op.id, memberId: me.id, at: now, kind: 'edit', changes }],
   };
 }
 

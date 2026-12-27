@@ -9,7 +9,7 @@ import { openStore, sync } from '@/client/store';
 const REFRESH_MS = 30_000;
 const LOGIN_WAIT_MS = 10_000;
 const RELOAD_GAP_MS = 60_000;
-const RELOAD_KEY = 'evenly-reloaded';
+const RELOAD_KEY = 'paisaw-reloaded';
 
 /**
  * Opens this device's copy of the data at once, then connects it to the server when Clerk confirms

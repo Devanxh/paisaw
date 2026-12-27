@@ -1,6 +1,6 @@
 'use client';
 
-import { Clock, Repeat } from 'lucide-react';
+import { Clock, MessageCircle, Repeat } from 'lucide-react';
 import { memo } from 'react';
 import { openSheet } from '@/client/navigate';
 import { findMe, objectName, payerText } from '@/lib/people';
@@ -25,6 +25,7 @@ export const ExpenseRow = memo(function ExpenseRow(props: Props) {
   const net = mine ? mine.paid - mine.owed : 0;
   const receiver = expense.shares.find((share) => share.owed > 0);
   const payer = payerText(group, expense, userId);
+  const comments = expense.events.filter((event) => event.kind === 'comment').length;
   const title = payment
     ? `${payer} paid ${receiver ? objectName(group, receiver.memberId, userId) : ''}`
     : expense.description;
@@ -41,6 +42,12 @@ export const ExpenseRow = memo(function ExpenseRow(props: Props) {
           <span className="truncate font-medium">{title}</span>
           {expense.repeat && (
             <Repeat className="size-3.5 shrink-0 text-quiet" role="img" aria-label="Repeats" />
+          )}
+          {comments > 0 && (
+            <span className="flex shrink-0 items-center gap-0.5 text-xs text-quiet">
+              <MessageCircle className="size-3.5" aria-hidden /> {comments}
+              <span className="sr-only">{comments === 1 ? 'comment' : 'comments'}</span>
+            </span>
           )}
           {waiting && (
             <Clock className="size-3.5 shrink-0 text-quiet" role="img" aria-label="Waiting to be sent" />

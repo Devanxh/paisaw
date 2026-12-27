@@ -1,7 +1,8 @@
-# Evenly: product requirements
+# Paisaw: product requirements
 
 A private web app for splitting trip and household expenses with friends, replacing Splitwise.
-"Evenly" is a working name.
+The name is paisa + seesaw: money that tips to one side until someone settles up. It was called Evenly until
+another app with nearly that name turned up.
 
 ## 1. Why
 
@@ -14,6 +15,14 @@ Splitwise, and everyone agrees with the final numbers.
 **Who uses it:** you and your friends, in groups of about 2 to 15. It is not a public product.
 
 ## 2. What we are building
+
+### Homepage
+
+- Lives at `/`, loads no login code, and explains the app with a seesaw anyone can play with: put things on
+  either side and see who owes whom.
+- "Open the app" replaces "Start a group" on a device that has used it. An installed app skips the page.
+- Says how to install from the browser on an iPhone, Android and a computer, and offers a button where the
+  browser allows one. There is a plain privacy page.
 
 ### Groups
 
@@ -32,7 +41,7 @@ Splitwise, and everyone agrees with the final numbers.
 - Optional: who paid (one person, or several with the amount each one paid), how it is split, date,
   category and note.
 - Opening an expense shows who paid and each person's share. Editing is one tap further.
-- Five ways to split, the same as Splitwise:
+- Six ways to split:
 
 | Method     | What you enter                | Example: ₹1,000 between A, B and C    |
 | ---------- | ----------------------------- | ------------------------------------- |
@@ -41,10 +50,16 @@ Splitwise, and everyone agrees with the final numbers.
 | Percent    | Percentage for each person    | 50% / 30% / 20%, must add up to 100%  |
 | Shares     | A ratio                       | 2 : 1 : 1 gives 500 / 250 / 250       |
 | Adjustment | Extra or less for some people | A +100 gives 400 / 300 / 300          |
+| Items      | The bill, and who had what    | Tax and tip follow in proportion      |
 
 - The form shows each person's share as you type, and what is left to assign.
-- Anyone in the group can edit or delete an expense. It shows who added and last edited it, and deleted
-  expenses can be restored.
+- Anyone in the group can edit or delete an expense. Deleted expenses can be restored.
+- **Scan a bill:** a photo fills in the total and the items. It is read on the device and never uploaded. A
+  price that can't be read for sure is left empty, so a person fills it in.
+- **Other currencies:** an expense can be entered in any of 14 currencies. It is converted to the group's
+  currency at the day's rate, which can be changed to the one the bank used. Balances stay in one currency.
+- **Comments and history:** each expense keeps who changed what and when, with comments in between.
+- **Export:** a group can be downloaded as a spreadsheet, with a column for each person.
 
 ### Balances: the final difference
 
@@ -79,6 +94,7 @@ Splitwise, and everyone agrees with the final numbers.
 
 ### Look
 
+- Bricolage Grotesque for headings and large figures, DM Sans for everything else.
 - Cards on a quiet page, with one strong violet for the balance and the main button. Each group's balance card
   has the group's own colour.
 - Green is money coming to you, orange is money you owe, and red is only for problems and deleting. Words say
@@ -107,13 +123,12 @@ Splitwise, and everyone agrees with the final numbers.
 
 ## 3. Not in this version
 
-| Left out                                          | Reason                                              |
-| ------------------------------------------------- | --------------------------------------------------- |
-| Android and iOS apps                              | Web only, as decided                                |
-| Receipt scanning, itemised bills                  | Amounts and Shares cover it. First to add if missed |
-| Currency conversion                               | One currency per group is enough                    |
-| Expenses outside a group                          | Make a two-person group                             |
-| Notifications, comments, bank import, admin roles | Not needed among friends                            |
+| Left out                                | Reason                                              |
+| --------------------------------------- | --------------------------------------------------- |
+| Android and iOS apps                    | Installs from the browser instead, as decided       |
+| Expenses outside a group                | Make a two-person group                             |
+| Adding people by email                  | A name is enough, and the invite link does the rest |
+| Notifications, bank import, admin roles | Not needed among friends                            |
 
 ## 4. Rules for money
 
@@ -149,13 +164,15 @@ has. The server applies the changes in order, then returns only the groups that 
 - Every record gets its ID in the browser, and every change has its own ID that the server remembers.
   Sending a change twice has no effect.
 - Every expense has a revision number. An edit made against an old revision is refused.
+- Comments don't raise the revision, so writing one never gets in the way of an edit.
 - Local balances are the last server copy with waiting changes applied on top.
 
 ### Data
 
 `users` · `groups` (currency, simplify, invite code, version) · `members` (name, linked user if joined) ·
 `expenses` (amount, category, date, split method, revision, deleted time; a payment is an expense of kind
-"payment") · `expense_shares` (per person: paid, owed, what was typed) · `applied_ops`
+"payment") · `expense_shares` (per person: paid, owed, what was typed) ·
+`expense_events` (comments and edits) · `applied_ops`
 
 ### Access
 
@@ -177,11 +194,14 @@ Checked on 28 December 2026 in a real browser with two people, a production buil
 The login was a stand-in, so that two test people could sign in without real Google accounts.
 
 - [x] Two people with separate accounts share a group and see the same balances.
-- [x] All five split methods and several payers save, reopen and edit correctly.
+- [x] All six split methods and several payers save, reopen and edit correctly.
 - [x] An expense added offline survives a reload, syncs once, and is not duplicated.
 - [x] Editing an expense someone else changed does not overwrite theirs.
 - [x] An expense can be saved with only an amount and an item, using just the keyboard.
 - [x] No problems found by the axe accessibility check, on phone and desktop sizes, in light and dark.
+- [x] A photographed bill gives the right total. Tried on 8 made-up photos of one bill, tilted, blurred, faint
+      and in shadow: 8 of 8 totals and 30 of 32 prices right, the other 2 left empty.
+- [ ] Bill scanning works on real bills from real phones.
 - [x] Someone outside a group can't read or change it.
 - [ ] Google login through Clerk works, on a computer and on a phone.
 - [ ] It is comfortable to use on real phones, in light and dark, installed to the home screen.

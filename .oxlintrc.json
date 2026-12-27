@@ -13,5 +13,5 @@
     "unicorn/require-post-message-target-origin": "off",
     "no-await-in-loop": "off"
   },
-  "ignorePatterns": [".next", "next-env.d.ts"]
+  "ignorePatterns": ["components/bits", "public/ocr", ".next", "next-env.d.ts"]
 }

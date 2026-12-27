@@ -1,15 +1,17 @@
+import '@fontsource-variable/bricolage-grotesque/wght.css';
+import '@fontsource-variable/dm-sans/wght.css';
 import './globals.css';
-import { ClerkProvider } from '@clerk/nextjs';
-import { GeistSans } from 'geist/font/sans';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Toaster } from 'sonner';
 import { ServiceWorker } from '@/components/ServiceWorker';
+import { APP_NAME, DESCRIPTION, TAGLINE } from '@/lib/brand';
 
 export const metadata: Metadata = {
-  title: 'Evenly',
-  description: 'Split trips and household expenses with friends.',
-  appleWebApp: { capable: true, title: 'Evenly', statusBarStyle: 'default' },
+  title: { default: `${APP_NAME}: ${TAGLINE}`, template: `%s · ${APP_NAME}` },
+  description: DESCRIPTION,
+  openGraph: { title: `${APP_NAME}: ${TAGLINE}`, description: DESCRIPTION, siteName: APP_NAME },
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: 'default' },
   // iPhones otherwise turn long amounts into phone links.
   formatDetection: { telephone: false },
   robots: { index: false },
@@ -25,26 +27,24 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <ClerkProvider>
-      <html lang="en-IN" className={GeistSans.variable}>
-        <body className="font-sans">
-          {children}
-          <Toaster
-            position="top-center"
-            toastOptions={{
-              style: {
-                background: 'var(--raised)',
-                color: 'var(--ink)',
-                borderColor: 'var(--line)',
-                borderRadius: '1rem',
-                font: 'inherit',
-                fontSize: '0.9375rem',
-              },
-            }}
-          />
-          <ServiceWorker />
-        </body>
-      </html>
-    </ClerkProvider>
+    <html lang="en-IN">
+      <body className="font-sans">
+        {children}
+        <Toaster
+          position="top-center"
+          toastOptions={{
+            style: {
+              background: 'var(--raised)',
+              color: 'var(--ink)',
+              borderColor: 'var(--line)',
+              borderRadius: '1rem',
+              font: 'inherit',
+              fontSize: '0.9375rem',
+            },
+          }}
+        />
+        <ServiceWorker />
+      </body>
+    </html>
   );
 }

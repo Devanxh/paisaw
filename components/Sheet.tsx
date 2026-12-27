@@ -41,7 +41,7 @@ export function Sheet({ open, name, title, children }: Props) {
                     className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-pressed sm:hidden"
                   />
                   <header className="flex shrink-0 items-center justify-between py-1.5 pr-2 pl-5 sm:pt-3">
-                    <Drawer.Title className="truncate text-[17px] font-medium tracking-tight">
+                    <Drawer.Title className="truncate font-display text-xl font-semibold tracking-[-0.01em]">
                       {title}
                     </Drawer.Title>
                     <IconButton label="Close" onClick={closeSheet}>

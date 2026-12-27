@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { goHome } from '@/client/navigate';
 import type { Group, Member } from '@/lib/types';
 import { DeletedExpenses } from './DeletedExpenses';
+import { ExportButton } from './ExportButton';
 import { GroupFields } from './GroupFields';
 import { People } from './People';
 import { Button, Problem } from './ui';
@@ -62,6 +63,8 @@ export function GroupSettings({ group, groups, me }: { group: Group; groups: Gro
           </span>
         </span>
       </label>
+
+      <ExportButton group={group} />
 
       <DeletedExpenses group={group} />
 

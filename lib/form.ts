@@ -2,7 +2,7 @@ import type { Draft } from './draft.ts';
 import { currencyDigits, formatMoney, parseDecimal, toDecimal } from './money.ts';
 import type { Entry } from './split.ts';
 import { RuleError } from './split.ts';
-import type { SplitMethod } from './types.ts';
+import type { Item, SplitMethod } from './types.ts';
 
 /** What is typed in the split and payer fields, by member. */
 export type Typed = Record<string, string>;
@@ -73,3 +73,34 @@ export function leftToSplit(
   if (method === 'percent') return leftText(100_00 - total(entries), (value) => `${toDecimal(value, 2)}%`);
   return null;
 }
+
+/** A line of a bill as it is being typed. */
+export type Line = { key: string; name: string; price: string; memberIds: string[] };
+
+export const newLine = (memberIds: string[], name = '', price = ''): Line => ({
+  key: crypto.randomUUID(),
+  name,
+  price,
+  memberIds,
+});
+
+export function linesFrom(items: Item[], currency: string): Line[] {
+  const digits = currencyDigits(currency);
+  return items.map((item) => newLine(item.memberIds, item.name, toDecimal(item.amount, digits)));
+}
+
+/** Lines with neither a name nor a price are skipped, so an empty last one does no harm. */
+export function readLines(lines: Line[], currency: string): Item[] {
+  return lines
+    .filter((line) => line.name.trim() || line.price.trim())
+    .map(({ name, price, memberIds }) => {
+      const label = name.trim() || 'an item';
+      const amount = parseDecimal(price, currencyDigits(currency));
+      if (!amount || amount < 0) throw new RuleError(`Enter a price for ${label}.`);
+      if (memberIds.length === 0) throw new RuleError(`Choose who had ${label}.`);
+      return { name: name.trim(), amount, memberIds };
+    });
+}
+
+export const linesTotal = (lines: Line[], currency: string) =>
+  lines.reduce((sum, line) => sum + (parseDecimal(line.price, currencyDigits(currency)) ?? 0), 0);

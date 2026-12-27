@@ -5,15 +5,14 @@ import { toast } from 'sonner';
 import { closeSheet, openSheet } from '@/client/navigate';
 import { categoryLabel } from '@/lib/categories';
 import { dayLabel } from '@/lib/dates';
-import { nameOf, objectName } from '@/lib/people';
+import { nameOf } from '@/lib/people';
 import { nextDate } from '@/lib/repeat';
 import type { Expense, Group } from '@/lib/types';
+import { Activity } from './Activity';
 import { Avatar, CategoryTile } from './icons';
 import { REPEAT_NAMES } from './MoreOptions';
 import { BigMoney, Button, FormActions, Money } from './ui';
 import { useSave } from './useSave';
-
-const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Who paid and who owes what, before any thought of editing. */
 export function ExpenseDetails({
@@ -47,6 +46,12 @@ export function ExpenseDetails({
         <div className="mt-3 max-w-full">
           <h3 className="text-quiet wrap-anywhere">{expense.description}</h3>
           <BigMoney amount={expense.amount} currency={currency} className="mt-1 text-5xl leading-none" />
+          {expense.spent && (
+            <p className="mt-2 text-sm text-quiet">
+              Paid as <Money amount={expense.spent.amount} currency={expense.spent.currency} />, at 1{' '}
+              {expense.spent.currency} = {expense.spent.rate} {currency}
+            </p>
+          )}
           <p className="mt-3 text-sm text-quiet">
             {dayLabel(expense.date)} · {categoryLabel(expense.category)}
           </p>
@@ -77,6 +82,24 @@ export function ExpenseDetails({
         })}
       </ul>
 
+      {expense.items && (
+        <ul aria-label="The bill" className="space-y-2.5 rounded-2xl bg-sunken px-4 py-3.5 text-sm">
+          {expense.items.map(({ name, amount, memberIds }, index) => (
+            // Lines have no ID, and never move while this is open.
+            // oxlint-disable-next-line react/no-array-index-key
+            <li key={index} className="flex justify-between gap-4">
+              <span className="min-w-0">
+                <span className="block font-medium wrap-anywhere">{name || 'Item'}</span>
+                <span className="block text-quiet">
+                  {memberIds.map((id) => nameOf(group, id, userId)).join(', ')}
+                </span>
+              </span>
+              <Money amount={amount} currency={expense.spent?.currency ?? currency} />
+            </li>
+          ))}
+        </ul>
+      )}
+
       {expense.note && <p className="rounded-2xl bg-sunken px-4 py-3 whitespace-pre-wrap">{expense.note}</p>}
 
       {expense.repeat && (
@@ -87,17 +110,7 @@ export function ExpenseDetails({
         </p>
       )}
 
-      <p className="text-sm text-quiet">
-        Added by {objectName(group, expense.createdBy, userId)},{' '}
-        {dateTime.format(new Date(expense.createdAt))}
-        {expense.rev > 1 && (
-          <>
-            <br />
-            Last changed by {objectName(group, expense.updatedBy, userId)},{' '}
-            {dateTime.format(new Date(expense.updatedAt))}
-          </>
-        )}
-      </p>
+      <Activity group={group} userId={userId} expense={expense} />
 
       <FormActions error={error}>
         <Button look="danger" disabled={saving} onClick={() => void remove()}>

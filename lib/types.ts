@@ -1,6 +1,6 @@
 /** All money is in whole minor units (paise). Percentages and share ratios are in hundredths. */
 
-export const SPLIT_METHODS = ['equal', 'exact', 'percent', 'shares', 'adjust'] as const;
+export const SPLIT_METHODS = ['equal', 'exact', 'percent', 'shares', 'adjust', 'items'] as const;
 export type SplitMethod = (typeof SPLIT_METHODS)[number];
 
 /** How often an expense adds itself again. */
@@ -15,6 +15,24 @@ export type Share = {
   input: number | null;
 };
 
+/** One line of a bill, shared equally by the people on it. In the currency the bill was in. */
+export type Item = { name: string; amount: number; memberIds: string[] };
+
+/** What was really paid, when it was in another currency than the group's. */
+export type Spent = { currency: string; amount: number; rate: number };
+
+export type Change = {
+  field: 'description' | 'amount' | 'date' | 'category' | 'note' | 'payers' | 'split' | 'repeat';
+  /** Only for the fields that read well as "from this to that". */
+  from?: string | number;
+  to?: string | number;
+};
+
+/** Something that happened to an expense after it was added. The ID is that of the change that made it. */
+export type ExpenseEvent = { id: string; memberId: string; at: string } & (
+  { kind: 'comment'; text: string } | { kind: 'edit'; changes: Change[] } | { kind: 'delete' | 'restore' }
+);
+
 export type Expense = {
   id: string;
   kind: 'expense' | 'payment';
@@ -26,6 +44,11 @@ export type Expense = {
   note: string;
   method: SplitMethod;
   shares: Share[];
+  /** The bill, line by line, when it was split that way. */
+  items: Item[] | null;
+  spent: Spent | null;
+  /** Oldest first. */
+  events: ExpenseEvent[];
   /** Set only on the newest expense of a series. */
   repeat: Repeat | null;
   /** The day of the month the series started on. */

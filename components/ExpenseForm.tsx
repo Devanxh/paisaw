@@ -3,17 +3,32 @@
 import { type FormEvent, useMemo, useRef, useState } from 'react';
 import { suggestCategory } from '@/lib/categories';
 import type { Draft } from '@/lib/draft';
-import { hasTicks, readEntries, readPayers, type Typed, typedFrom, typedSplit } from '@/lib/form';
-import { currencyDigits, parseDecimal, toDecimal } from '@/lib/money';
+import {
+  hasTicks,
+  type Line,
+  linesFrom,
+  linesTotal,
+  newLine,
+  readEntries,
+  readLines,
+  readPayers,
+  type Typed,
+  typedFrom,
+  typedSplit,
+} from '@/lib/form';
+import { currencyDigits, toDecimal } from '@/lib/money';
 import { suggestItems, type Suggestion } from '@/lib/overview';
+import type { OpOf } from '@/lib/ops';
 import { findMe } from '@/lib/people';
-import { buildShares, RuleError } from '@/lib/split';
+import type { Receipt } from '@/lib/receipt';
+import { buildShares, itemEntries, RuleError } from '@/lib/split';
 import type { Group, Share, SplitMethod } from '@/lib/types';
 import { MainFields } from './MainFields';
 import { type Extra, MoreOptions } from './MoreOptions';
 import { SEVERAL } from './PayerPicker';
 import { GroupTile } from './icons';
 import { Button, FormActions, Money, selectClass } from './ui';
+import { useAmount } from './useAmount';
 import { useSave } from './useSave';
 
 type Props = {
@@ -53,7 +68,7 @@ export function ExpenseForm({
   const itemRef = useRef<HTMLInputElement>(null);
 
   const [description, setDescription] = useState(start.description);
-  const [amountText, setAmountText] = useState(start.amount === null ? '' : toDecimal(start.amount, digits));
+  const money = useAmount(start, currency);
   const [date, setDate] = useState(start.date);
   const [note, setNote] = useState(start.note);
   const [repeat, setRepeat] = useState(start.repeat);
@@ -65,6 +80,7 @@ export function ExpenseForm({
   const [method, setMethod] = useState(start.method);
   const [included, setIncluded] = useState(new Set(start.entries.map((entry) => entry.memberId)));
   const [typed, setTyped] = useState<Typed>(typedSplit(start, currency));
+  const [lines, setLines] = useState<Line[]>(linesFrom(start.items ?? [], money.currency));
   const [open, setOpen] = useState<Extra | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
@@ -75,17 +91,39 @@ export function ExpenseForm({
   const ids = people.map((member) => member.id);
   const suggestions = useMemo(() => (editing ? [] : suggestItems(group)), [editing, group]);
   const category = chosenCategory ?? suggestCategory(description) ?? 'other';
-  const amount = parseDecimal(amountText, digits) ?? 0;
+  // With the bill typed line by line, its total can be left out.
+  const billed = method === 'items' && !money.text.trim() ? linesTotal(lines, money.currency) : money.typed;
+  const amount = money.toGroup(billed);
+  const everyone = people.filter((member) => !member.removed).map((member) => member.id);
 
   const payers = () =>
     payer === SEVERAL ? readPayers(ids, paidTyped, currency) : [{ memberId: payer, value: amount }];
-  const entries = () => readEntries(method, ids, included, typed, currency);
+  const items = () => (method === 'items' ? readLines(lines, money.currency) : null);
+  const entries = () =>
+    method === 'items'
+      ? itemEntries(amount, readLines(lines, money.currency))
+      : readEntries(method, ids, included, typed, currency);
 
   const changeMethod = (next: SplitMethod) => {
     // Amounts, percentages and shares mean different things, so what was typed doesn't carry over.
     setTyped(next === 'shares' ? Object.fromEntries(ids.map((id) => [id, '1'])) : {});
     if (hasTicks(next) && !hasTicks(method)) setIncluded(new Set(ids));
+    if (next === 'items' && lines.length === 0) setLines([newLine(everyone)]);
     setMethod(next);
+  };
+
+  const useReceipt = ({ total, items: found }: Receipt) => {
+    if (total !== null) money.setText(toDecimal(total, money.digits));
+    setFieldErrors((errors) => ({ ...errors, amount: undefined }));
+    setError(null);
+    if (found.length === 0) return;
+    setLines(
+      found.map((item) =>
+        newLine(everyone, item.name, item.amount === null ? '' : toDecimal(item.amount, money.digits)),
+      ),
+    );
+    setMethod('items');
+    setOpen('split');
   };
 
   const useSuggestion = (item: Suggestion) => {
@@ -98,7 +136,7 @@ export function ExpenseForm({
     event.preventDefault();
     const missing: FieldErrors = {
       ...(amount <= 0 && {
-        amount: amountText.trim() ? 'Enter a number, such as 250.' : 'Enter the amount.',
+        amount: amountProblem(money.text, money.typed > 0 && amount <= 0),
       }),
       ...(!description.trim() && { item: 'Say what it was for.' }),
     };
@@ -126,6 +164,8 @@ export function ExpenseForm({
         note: note.trim(),
         method,
         repeat,
+        items: items(),
+        spent: money.spent && ({ ...money.spent, amount: billed } as OpOf<'expense.save'>['spent']),
         payers: paid,
         entries: split,
       });
@@ -152,16 +192,25 @@ export function ExpenseForm({
           group={group}
           groups={switcher.groups}
           onChange={(id) =>
-            switcher.onSwitch(id, { amount: amount || null, description, category: chosenCategory })
+            switcher.onSwitch(id, {
+              amount: money.typed || null,
+              // The rate is looked up again, as the other group can be in another currency.
+              spent: money.spent && { ...money.spent, rate: 0 },
+              description,
+              category: chosenCategory,
+            })
           }
         />
       )}
       <MainFields
-        currency={currency}
         amountRef={amountRef}
         itemRef={itemRef}
-        amountText={amountText}
-        onAmount={setAmountText}
+        groupCurrency={currency}
+        money={money}
+        amount={amount}
+        billed={billed}
+        onReceipt={useReceipt}
+        onScanError={setError}
         description={description}
         onDescription={setDescription}
         category={category}
@@ -187,6 +236,10 @@ export function ExpenseForm({
         onIncluded={setIncluded}
         typed={typed}
         onTyped={setTyped}
+        lines={lines}
+        onLines={setLines}
+        billed={billed}
+        billCurrency={money.currency}
         date={date}
         onDate={setDate}
         repeat={repeat}
@@ -207,6 +260,11 @@ export function ExpenseForm({
       </FormActions>
     </form>
   );
+}
+
+function amountProblem(text: string, noRate: boolean): string {
+  if (noRate) return 'Enter the exchange rate.';
+  return text.trim() ? 'Enter a number, such as 250.' : 'Enter the amount.';
 }
 
 /** What the expense will do to your balance, before it is saved. */

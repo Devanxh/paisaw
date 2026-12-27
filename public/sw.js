@@ -1,6 +1,6 @@
 // Keeps the app's own files, so it opens with no internet. Expenses are kept in IndexedDB instead.
-const CACHE = 'evenly-1';
-const PAGES = ['/', '/join'];
+const CACHE = 'paisaw-1';
+const PAGES = ['/app', '/join'];
 const MAX_FILES = 200;
 const PAGE_WAIT_MS = 3000;
 

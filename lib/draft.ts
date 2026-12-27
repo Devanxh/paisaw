@@ -1,7 +1,7 @@
 import { today } from './dates.ts';
 import type { OpOf } from './ops.ts';
 import type { Entry } from './split.ts';
-import type { Expense, Repeat, SplitMethod } from './types.ts';
+import type { Expense, Item, Repeat, Spent, SplitMethod } from './types.ts';
 
 /** What the expense form starts from: a new expense, a saved one, or a change that was refused. */
 export type Draft = {
@@ -14,6 +14,8 @@ export type Draft = {
   note: string;
   method: SplitMethod;
   repeat: Repeat | null;
+  items: Item[] | null;
+  spent: Spent | null;
   payers: Entry[];
   entries: Entry[];
 };
@@ -29,6 +31,8 @@ export function newDraft(myId: string, memberIds: string[]): Draft {
     note: '',
     method: 'equal',
     repeat: null,
+    items: null,
+    spent: null,
     payers: [{ memberId: myId, value: 0 }],
     entries: memberIds.map((memberId) => ({ memberId, value: 1 })),
   };

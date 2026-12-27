@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { openLocalDb } from '../db/local.ts';
 import { users } from '../db/schema.ts';
 import { netBalances } from '../lib/balances.ts';
-import type { OpInput } from '../lib/ops.ts';
+import type { OpInput, OpOf } from '../lib/ops.ts';
 import type { Group, User } from '../lib/types.ts';
 import { acceptInvite, readInvite } from './invites.ts';
 import { addDueExpenses } from './repeat.ts';
@@ -33,7 +33,7 @@ async function read(user: User): Promise<Group> {
   return changed[0];
 }
 
-const dinner = (expenseId: string, change: Partial<Extract<OpInput, { type: 'expense.save' }>> = {}) =>
+const dinner = (expenseId: string, change: Partial<OpOf<'expense.save'>> = {}) =>
   op({
     type: 'expense.save',
     groupId,
@@ -47,6 +47,8 @@ const dinner = (expenseId: string, change: Partial<Extract<OpInput, { type: 'exp
     note: '',
     method: 'equal',
     repeat: null,
+    items: null,
+    spent: null,
     payers: [{ memberId: ashaId, value: 1001 }],
     entries: [
       { memberId: ashaId, value: 1 },
@@ -250,4 +252,57 @@ test('only the person can change their own UPI ID, and it follows them to a new 
   const { changed } = await sync(db, ravi, { ops: [], known: {} });
   const created = changed.find((group) => group.id === other.groupId);
   assert.equal(created?.members[0]?.upi, 'ravi@okaxis');
+});
+
+test('a bill split by items is worked out on the server, whatever the browser says', async () => {
+  const id = crypto.randomUUID();
+  const items = [
+    { name: 'Dosa', amount: 300, memberIds: [ashaId] },
+    { name: 'Thali', amount: 600, memberIds: [raviId] },
+  ];
+  const wrong = [{ memberId: raviId, value: 1001 }];
+  assert.deepEqual(await send(asha, dinner(id, { method: 'items', items, entries: wrong })), [null]);
+  const [saved] = (await read(asha)).expenses;
+  assert.deepEqual(saved?.items, items);
+  assert.deepEqual(
+    saved?.shares.map((share) => share.owed),
+    [334, 667],
+  );
+});
+
+const kinds = (item: { events: { kind: string }[] } | undefined) => item?.events.map((event) => event.kind);
+
+test('edits, comments, deleting and restoring are kept in order', async () => {
+  const id = crypto.randomUUID();
+  await raviJoins();
+  assert.deepEqual(await send(asha, dinner(id)), [null]);
+  const comment = op({ type: 'comment.add', groupId, expenseId: id, text: 'Was this with dessert?' });
+  assert.deepEqual(await send(ravi, comment, comment), [null, null]);
+  const more = { baseRev: 1, amount: 2000, payers: [{ memberId: ashaId, value: 2000 }] };
+  assert.deepEqual(await send(asha, dinner(id, more)), [null], 'a comment does not block an edit');
+  let [saved] = (await read(ravi)).expenses;
+  assert.deepEqual(kinds(saved), ['comment', 'edit']);
+  assert.deepEqual(saved?.events[1]?.kind === 'edit' && saved.events[1].changes, [
+    { field: 'amount', from: 1001, to: 2000 },
+  ]);
+
+  const remove = { type: 'comment.delete', groupId, expenseId: id, commentId: comment.id } as const;
+  assert.match((await send(asha, op(remove)))[0] ?? '', /only delete your own/);
+  assert.deepEqual(await send(ravi, op(remove)), [null]);
+  await send(asha, op({ type: 'expense.delete', groupId, expenseId: id, baseRev: 2 }));
+  assert.match(
+    (await send(ravi, op({ type: 'comment.add', groupId, expenseId: id, text: 'Hm' })))[0] ?? '',
+    /no longer exists/,
+  );
+  await send(ravi, op({ type: 'expense.restore', groupId, expenseId: id, baseRev: 3 }));
+  [saved] = (await read(asha)).expenses;
+  assert.deepEqual(kinds(saved), ['edit', 'delete', 'restore']);
+});
+
+test('what was paid in another currency is kept with the expense', async () => {
+  const spent = { currency: 'EUR', amount: 10, rate: 100.1 } as const;
+  assert.deepEqual(await send(asha, dinner(crypto.randomUUID(), { spent })), [null]);
+  assert.deepEqual((await read(asha)).expenses[0]?.spent, spent);
+  const same = { ...spent, currency: 'INR' } as const;
+  assert.match((await send(asha, dinner(crypto.randomUUID(), { spent: same })))[0] ?? '', /other than/);
 });

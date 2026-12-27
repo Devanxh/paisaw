@@ -6,6 +6,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -13,7 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { Repeat, SplitMethod } from '../lib/types.ts';
+import type { Change, ExpenseEvent, Item, Repeat, Spent, SplitMethod } from '../lib/types.ts';
 
 const money = (name: string) => bigint(name, { mode: 'number' });
 const time = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
@@ -74,6 +75,8 @@ export const expenses = pgTable(
     date: date('date', { mode: 'string' }).notNull(),
     note: text('note').notNull(),
     method: text('method').$type<SplitMethod>().notNull(),
+    items: jsonb('items').$type<Item[]>(),
+    spent: jsonb('spent').$type<Spent>(),
     repeat: text('repeat').$type<Repeat>(),
     repeatDay: integer('repeat_day').notNull().default(1),
     rev: integer('rev').notNull(),
@@ -108,6 +111,25 @@ export const expenseShares = pgTable(
     primaryKey({ columns: [table.expenseId, table.memberId] }),
     check('share_not_negative', sql`${table.paid} >= 0 and ${table.owed} >= 0`),
   ],
+);
+
+/** Comments, and a record of every edit. */
+export const expenseEvents = pgTable(
+  'expense_events',
+  {
+    id: uuid('id').primaryKey(),
+    expenseId: uuid('expense_id')
+      .notNull()
+      .references(() => expenses.id, { onDelete: 'cascade' }),
+    memberId: uuid('member_id')
+      .notNull()
+      .references(() => members.id),
+    at: time('at').notNull(),
+    kind: text('kind').$type<ExpenseEvent['kind']>().notNull(),
+    text: text('text'),
+    changes: jsonb('changes').$type<Change[]>(),
+  },
+  (table) => [index('expense_events_expense').on(table.expenseId)],
 );
 
 /** Changes already saved. A browser that never got the reply sends them again, and they are skipped. */

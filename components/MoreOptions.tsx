@@ -3,7 +3,7 @@
 import { ChevronDown } from 'lucide-react';
 import { CATEGORIES } from '@/lib/categories';
 import { dayLabel } from '@/lib/dates';
-import { hasTicks, type Typed } from '@/lib/form';
+import { hasTicks, type Line, type Typed } from '@/lib/form';
 import { nameOf } from '@/lib/people';
 import { nextDate } from '@/lib/repeat';
 import { type Group, type Member, type Repeat, REPEATS, type SplitMethod } from '@/lib/types';
@@ -30,6 +30,10 @@ type Props = {
   onIncluded: (included: Set<string>) => void;
   typed: Typed;
   onTyped: (typed: Typed) => void;
+  lines: Line[];
+  onLines: (lines: Line[]) => void;
+  billed: number;
+  billCurrency: string;
   date: string;
   onDate: (date: string) => void;
   repeat: Repeat | null;
@@ -46,6 +50,7 @@ const METHOD_NAMES: Record<SplitMethod, string> = {
   percent: 'Split by percent',
   shares: 'Split by shares',
   adjust: 'Split with adjustments',
+  items: 'Split by items',
 };
 
 export const REPEAT_NAMES: Record<Repeat, string> = { week: 'Every week', month: 'Every month' };

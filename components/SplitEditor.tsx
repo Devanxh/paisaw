@@ -1,10 +1,11 @@
 'use client';
 
-import { hasTicks, leftToSplit, readEntries, type Typed } from '@/lib/form';
+import { hasTicks, leftToSplit, type Line, readEntries, readLines, type Typed } from '@/lib/form';
 import { currencySymbol } from '@/lib/money';
 import { nameOf } from '@/lib/people';
-import { RuleError, splitAmount } from '@/lib/split';
+import { itemEntries, RuleError, splitAmount } from '@/lib/split';
 import type { Group, Member, SplitMethod } from '@/lib/types';
+import { ItemsEditor } from './ItemsEditor';
 import { fieldClass, Money, Segmented } from './ui';
 
 const METHODS: { value: SplitMethod; label: string; help: string }[] = [
@@ -17,6 +18,7 @@ const METHODS: { value: SplitMethod; label: string; help: string }[] = [
     label: 'Adjust',
     help: 'Enter what someone owes on top of an equal split, or a minus for less.',
   },
+  { value: 'items', label: 'Items', help: 'Type or scan the bill, then tap who had what.' },
 ];
 
 type Props = {
@@ -30,12 +32,19 @@ type Props = {
   onIncluded: (included: Set<string>) => void;
   typed: Typed;
   onTyped: (typed: Typed) => void;
+  lines: Line[];
+  onLines: (lines: Line[]) => void;
+  billed: number;
+  billCurrency: string;
 };
 
-function preview({ people, amount, method, included, typed, group }: Props) {
+function preview({ people, amount, method, included, typed, group, lines, billCurrency }: Props) {
   const ids = people.map((member) => member.id);
   try {
-    const entries = readEntries(method, ids, included, typed, group.currency);
+    const entries =
+      method === 'items'
+        ? itemEntries(amount, readLines(lines, billCurrency))
+        : readEntries(method, ids, included, typed, group.currency);
     const left = leftToSplit(method, amount, entries, group.currency);
     try {
       const owed = amount > 0 ? splitAmount(amount, method, entries) : [];
@@ -54,7 +63,7 @@ export function SplitEditor(props: Props) {
   const { group, userId, people, amount, method, onMethod, included, onIncluded, typed, onTyped } = props;
   const { owed, left } = preview(props);
   const ticks = hasTicks(method);
-  const units = { percent: '%', shares: '×', equal: '', exact: '', adjust: '' };
+  const units = { percent: '%', shares: '×', equal: '', exact: '', adjust: '', items: '' };
   const unit = units[method] || currencySymbol(group.currency);
 
   const toggle = (id: string) => {
@@ -68,7 +77,19 @@ export function SplitEditor(props: Props) {
       <Segmented label="How to split" options={METHODS} value={method} onChange={onMethod} />
       <p className="mt-2 text-sm text-quiet">{METHODS.find((item) => item.value === method)?.help}</p>
 
-      <div className="mt-2">
+      {method === 'items' && (
+        <ItemsEditor
+          group={group}
+          userId={userId}
+          people={people}
+          lines={props.lines}
+          onLines={props.onLines}
+          currency={props.billCurrency}
+          total={props.billed}
+        />
+      )}
+
+      <div className={method === 'items' ? 'mt-4 border-t border-line pt-2' : 'mt-2'}>
         {people.map((member) => {
           const name = nameOf(group, member.id, userId);
           const active = !ticks || included.has(member.id);
@@ -87,7 +108,7 @@ export function SplitEditor(props: Props) {
               ) : (
                 <span className="min-w-0 flex-1 truncate">{name}</span>
               )}
-              {method !== 'equal' && active && (
+              {method !== 'equal' && method !== 'items' && active && (
                 <span className="flex w-28 items-center gap-1.5">
                   <span className="text-sm text-quiet">{unit}</span>
                   <input

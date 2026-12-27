@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { goHome } from '@/client/navigate';
 import { sync, useStore } from '@/client/store';
+import { APP_NAME } from '@/lib/brand';
 import { GroupView } from './GroupView';
 import { Home } from './Home';
 import { Sheets } from './Sheets';
@@ -20,7 +21,7 @@ export function App() {
   const group = groups?.find((item) => item.id === groupId);
 
   useEffect(() => {
-    document.title = group ? `${group.name} · Evenly` : 'Evenly';
+    document.title = group ? `${group.name} · ${APP_NAME}` : APP_NAME;
   }, [group]);
 
   if (!user || !groups) {

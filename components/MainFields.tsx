@@ -1,16 +1,25 @@
 'use client';
 
 import { type RefObject, useId } from 'react';
+import { toDecimal } from '@/lib/money';
 import type { Suggestion } from '@/lib/overview';
+import type { Receipt } from '@/lib/receipt';
 import { AmountInput } from './AmountInput';
 import { CategoryTile } from './icons';
+import { RateLine } from './RateLine';
+import { ScanBill } from './ScanBill';
+import type { useAmount } from './useAmount';
 
 type Props = {
-  currency: string;
+  groupCurrency: string;
+  money: ReturnType<typeof useAmount>;
+  /** In the group's currency, and in the one it was typed in. */
+  amount: number;
+  billed: number;
+  onReceipt: (receipt: Receipt) => void;
+  onScanError: (message: string) => void;
   amountRef: RefObject<HTMLInputElement | null>;
   itemRef: RefObject<HTMLInputElement | null>;
-  amountText: string;
-  onAmount: (text: string) => void;
   description: string;
   onDescription: (text: string) => void;
   category: string;
@@ -23,7 +32,7 @@ type Props = {
 
 /** The two things every expense needs, in one block. Nothing else on the form is filled in like this. */
 export function MainFields(props: Props) {
-  const { currency, amountRef, itemRef, amountText, onAmount, description, onDescription } = props;
+  const { groupCurrency, money, amount, billed, amountRef, itemRef, description, onDescription } = props;
   const { category, errors, suggestions, onSuggestion, startHere } = props;
   // The form can be on the page and in a sheet at the same time.
   const id = useId();
@@ -31,26 +40,40 @@ export function MainFields(props: Props) {
   return (
     <div>
       <div className="rounded-2xl bg-sunken has-aria-invalid:outline-2 has-aria-invalid:outline-minus">
-        <div className="px-4 pt-4 pb-2 text-center">
-          <label htmlFor={`${id}amount`} className="text-sm text-quiet">
+        <div className="relative px-4 pt-4 pb-2 text-center">
+          <div className="absolute top-2.5 right-2.5">
+            <ScanBill digits={money.digits} onRead={props.onReceipt} onError={props.onScanError} />
+          </div>
+          <label htmlFor={`${id}amount`} className="block pr-24 text-start text-sm text-quiet">
             Amount
           </label>
           <AmountInput
             id={`${id}amount`}
             ref={amountRef}
             data-focus={startHere || undefined}
-            currency={currency}
+            currency={money.currency}
+            onCurrency={money.setCurrency}
+            placeholder={billed > 0 ? toDecimal(billed, money.digits) : '0'}
             enterKeyHint="next"
             aria-invalid={errors.amount ? true : undefined}
             aria-describedby={errors.amount ? `${id}amount-error` : undefined}
-            value={amountText}
-            onChange={onAmount}
+            value={money.text}
+            onChange={money.setText}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' || description) return;
               event.preventDefault();
               itemRef.current?.focus();
             }}
           />
+          {money.spent && (
+            <RateLine
+              spent={money.spent}
+              amount={amount}
+              currency={groupCurrency}
+              rateText={money.rateText}
+              onRate={money.setRateText}
+            />
+          )}
           {errors.amount && <FieldError id={`${id}amount-error`}>{errors.amount}</FieldError>}
         </div>
         <div className="mx-4 border-t border-line" />

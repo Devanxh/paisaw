@@ -2,6 +2,7 @@
 
 import { Link2, Pencil, Plus, RotateCcw, UserMinus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { APP_NAME } from '@/lib/brand';
 import { activeMembers, knownPeople } from '@/lib/people';
 import type { Group, Member } from '@/lib/types';
 import { Avatar } from './icons';
@@ -127,7 +128,7 @@ function InviteLink({ group }: { group: Group }) {
     try {
       // Phones open their share menu, which has WhatsApp. Computers copy the link.
       if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-        await navigator.share({ title: `Join ${group.name} on Evenly`, url });
+        await navigator.share({ title: `Join ${group.name} on ${APP_NAME}`, url });
       } else {
         await navigator.clipboard.writeText(url);
         setMessage('Link copied. Send it to your friends.');

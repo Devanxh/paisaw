@@ -51,7 +51,9 @@
   --color-plus: var(--plus);
   --color-owe: var(--owe);
   --color-minus: var(--minus);
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --color-coin: #ffd24a;
+  --font-sans: 'DM Sans Variable', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'DM Sans Variable', system-ui, sans-serif;
 }
 
 /* A person's own colour, from --hue. */
@@ -78,6 +80,27 @@
 @starting-style {
   .beam {
     rotate: 0deg;
+  }
+}
+
+/* A homepage card in a strong colour: the pieces of the app inside it turn into tinted glass. */
+.on-colour {
+  --sunken: rgb(255 255 255 / 0.14);
+  --line: rgb(255 255 255 / 0.2);
+  --quiet: rgb(255 255 255 / 0.9);
+  --brand-text: #fff;
+}
+
+/* A coin dropping onto the homepage's seesaw. */
+.coin {
+  transition:
+    translate 500ms cubic-bezier(0.3, 1.4, 0.5, 1),
+    opacity 150ms;
+}
+@starting-style {
+  .coin {
+    translate: 0 -7rem;
+    opacity: 0;
   }
 }
 
@@ -225,7 +248,8 @@
   .popover {
     transform: none !important;
   }
-  .beam {
+  .beam,
+  .coin {
     transition: none;
   }
   .animate-pulse {

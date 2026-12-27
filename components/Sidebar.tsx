@@ -3,6 +3,7 @@
 import { House, Plus } from 'lucide-react';
 import { memo, type ReactNode } from 'react';
 import { goHome, openGroup, openSheet } from '@/client/navigate';
+import { APP_NAME } from '@/lib/brand';
 import { byLastUsed, myBalance } from '@/lib/overview';
 import type { Group, User } from '@/lib/types';
 import { AccountMenu } from './AccountMenu';
@@ -15,8 +16,8 @@ type Props = { groups: Group[]; user: User; signedIn: boolean; currentId: string
 export const Sidebar = memo(function Sidebar({ groups, user, signedIn, currentId }: Props) {
   return (
     <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-side px-3 py-5 lg:flex">
-      <p className="flex items-center gap-2.5 px-2.5 text-[17px] font-semibold tracking-tight">
-        <Logo className="size-7" /> Evenly
+      <p className="flex items-center gap-2.5 px-2.5 font-display text-xl font-semibold tracking-[-0.01em]">
+        <Logo className="size-7" /> {APP_NAME}
       </p>
       <nav aria-label="Main" className="mt-7 flex min-h-0 flex-1 flex-col">
         <Item current={currentId === null} onClick={goHome}>

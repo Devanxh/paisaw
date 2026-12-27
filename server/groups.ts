@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { expenses, expenseShares, groups, members, users } from '../db/schema.ts';
-import type { Group, Share } from '../lib/types.ts';
+import { expenseEvents, expenses, expenseShares, groups, members, users } from '../db/schema.ts';
+import type { ExpenseEvent, Group, Share } from '../lib/types.ts';
 
 function groupBy<Item>(items: Item[], key: (item: Item) => string): Map<string, Item[]> {
   const result = new Map<string, Item[]>();
@@ -24,6 +24,14 @@ export async function knownUpi(db: Db, userId: string): Promise<string | null> {
 }
 
 const toIso = (time: string) => new Date(time).toISOString();
+
+function toEvent(row: typeof expenseEvents.$inferSelect): ExpenseEvent {
+  const { id, memberId, kind } = row;
+  const event = { id, memberId, at: toIso(row.at) };
+  if (kind === 'comment') return { ...event, kind, text: row.text ?? '' };
+  if (kind === 'edit') return { ...event, kind, changes: row.changes ?? [] };
+  return { ...event, kind };
+}
 
 /** Reads whole groups. `expenseId` limits it to one expense, and null leaves expenses out. */
 export async function loadGroups(db: Db, ids: string[], expenseId?: string | null): Promise<Group[]> {
@@ -48,11 +56,26 @@ export async function loadGroups(db: Db, ids: string[], expenseId?: string | nul
           .where(wanted)
           .orderBy(asc(expenseShares.position));
 
+  const eventRows =
+    expenseRows.length === 0
+      ? []
+      : await db
+          .select({ event: expenseEvents })
+          .from(expenseEvents)
+          .innerJoin(expenses, eq(expenses.id, expenseEvents.expenseId))
+          .where(wanted)
+          .orderBy(asc(expenseEvents.at));
+
   const membersOf = groupBy(memberRows, (row) => row.member.groupId);
   const expensesOf = groupBy(expenseRows, (row) => row.groupId);
   const sharesOf = groupBy(
     shareRows.map((row) => row.share),
     (share) => share.expenseId,
+  );
+
+  const eventsOf = groupBy(
+    eventRows.map((row) => row.event),
+    (event) => event.expenseId,
   );
 
   return groupRows.map(({ deletedAt: _deletedAt, ...group }) => ({
@@ -75,6 +98,7 @@ export async function loadGroups(db: Db, ids: string[], expenseId?: string | nul
         owed,
         input,
       })),
+      events: (eventsOf.get(expense.id) ?? []).map(toEvent),
     })),
   }));
 }

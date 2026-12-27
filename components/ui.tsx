@@ -83,7 +83,11 @@ type SegmentedProps<Value extends string> = {
 
 export function Segmented<Value extends string>({ label, options, value, onChange }: SegmentedProps<Value>) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap rounded-xl bg-sunken p-1">
+    <div
+      role="group"
+      aria-label={label}
+      className={cx('rounded-xl bg-sunken p-1', options.length > 5 ? 'grid grid-cols-3' : 'flex flex-wrap')}
+    >
       {options.map((option) => (
         <button
           key={option.value}
@@ -119,12 +123,17 @@ export function Money({ amount, currency, className }: MoneyProps) {
 /** The one large figure on a screen, with the symbol and decimals set small. */
 export function BigMoney({ amount, currency, className }: MoneyProps) {
   return (
-    <span className={cx('block font-semibold tracking-[-0.04em] whitespace-nowrap tabular-nums', className)}>
+    <span
+      className={cx(
+        'block font-display font-semibold tracking-[-0.01em] whitespace-nowrap tabular-nums',
+        className,
+      )}
+    >
       {moneyParts(amount, currency).map(({ type, text }) =>
         type === 'main' ? (
           text
         ) : (
-          <span key={type} className="mx-[0.06em] align-[0.62em] text-[0.45em] tracking-[-0.02em]">
+          <span key={type} className="mx-[0.06em] text-[0.62em]">
             {text}
           </span>
         ),
@@ -161,7 +170,7 @@ export function Empty({ icon, title, text, action }: EmptyProps) {
   return (
     <div className="px-6 py-14 text-center">
       {icon && <div className="mb-4 flex justify-center">{icon}</div>}
-      <h2 className="text-lg font-medium tracking-tight">{title}</h2>
+      <h2 className="font-display text-xl font-semibold tracking-[-0.01em]">{title}</h2>
       <p className="mx-auto mt-1.5 max-w-sm text-pretty text-quiet">{text}</p>
       {action && <div className="mt-6 flex justify-center">{action}</div>}
     </div>
@@ -171,7 +180,7 @@ export function Empty({ icon, title, text, action }: EmptyProps) {
 function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-1.5 flex min-h-8 items-center justify-between gap-3">
-      <h2 className="text-[15px] font-semibold">{children}</h2>
+      <h2 className="font-display text-[17px] font-semibold tracking-[-0.01em]">{children}</h2>
       {action}
     </div>
   );
@@ -185,12 +194,14 @@ export function Problem({ children }: { children: ReactNode }) {
   );
 }
 
+/** A seesaw with a coin on it. The same drawing as app/icon.svg. */
 export function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 512 512" aria-hidden className={className}>
       <rect width="512" height="512" rx="128" className="fill-brand" />
-      <path d="M136 206h240" stroke="#fff" strokeWidth="52" strokeLinecap="round" />
-      <path d="M136 306h86m68 0h86" stroke="#fff" strokeWidth="52" strokeLinecap="round" />
+      <path d="M256 292 324 398H188Z" fill="#fff" stroke="#fff" strokeWidth="28" strokeLinejoin="round" />
+      <path d="M104 214 408 306" stroke="#fff" strokeWidth="44" strokeLinecap="round" />
+      <circle cx="366" cy="200" r="62" className="fill-coin" />
     </svg>
   );
 }
