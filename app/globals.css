@@ -227,6 +227,15 @@
   }
 }
 
+.syncing {
+  animation: fade-in 200ms 250ms both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .popover {
   transform-origin: var(--transform-origin);
   transition:
@@ -252,6 +261,7 @@
   .coin {
     transition: none;
   }
+  .animate-spin,
   .animate-pulse {
     animation: none;
   }

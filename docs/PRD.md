@@ -151,6 +151,8 @@ Splitwise, and everyone agrees with the final numbers.
 - If a friend changed the same expense in the meantime, yours is not saved over theirs. The app shows it
   and lets you enter it again or discard it.
 - Signing in for the first time, and joining a group, need internet.
+- While changes are being sent, a small note says how many are left. If the server fails or can't be reached,
+  a bar says so, says that everything is saved on the device, and has a button to try again.
 
 ## 3. Not in this version
 
@@ -197,6 +199,9 @@ has. The server applies the changes in order, then returns only the groups that 
 - Every expense has a revision number. An edit made against an old revision is refused.
 - Comments don't raise the revision, so writing one never gets in the way of an edit.
 - Local balances are the last server copy with waiting changes applied on top.
+
+It sends 40 changes at a time. If the database drops the connection halfway, the server runs the request once
+more. Changes already saved are skipped, so nothing is doubled.
 
 ### Data
 

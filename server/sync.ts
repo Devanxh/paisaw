@@ -9,16 +9,21 @@ import { RuleError } from '../lib/split.ts';
 import type { Group, User } from '../lib/types.ts';
 import { persistExpense } from './expenses.ts';
 import { knownUpi, loadGroups } from './groups.ts';
+import { errorCode, retryIfDropped } from './dropped.ts';
 import { addDueExpenses } from './repeat.ts';
 
 const newInviteCode = () => randomBytes(12).toString('base64url');
 
-/** Applies the browser's waiting changes, then returns the groups that differ from its copy. */
-export async function sync(
-  db: Db,
-  user: User,
-  request: { ops: unknown[]; known: Record<string, number> },
-): Promise<SyncResponse> {
+type Request = { ops: unknown[]; known: Record<string, number> };
+
+/**
+ * Applies the browser's waiting changes, then returns the groups that differ from its copy. Changes that
+ * were already saved are skipped, so it is safe to run again.
+ */
+export const sync = (db: Db, user: User, request: Request): Promise<SyncResponse> =>
+  retryIfDropped(() => syncOnce(db, user, request));
+
+async function syncOnce(db: Db, user: User, request: Request): Promise<SyncResponse> {
   const results: OpResult[] = [];
   for (const raw of request.ops) results.push(await runOp(db, user, raw));
   await addDueExpenses(db, user);
@@ -54,15 +59,9 @@ async function runOp(db: Db, user: User, raw: unknown): Promise<OpResult> {
   } catch (error) {
     if (error instanceof RuleError) return { id: op.id, error: error.message };
     // The data itself was refused, so sending it again can't help. Anything else is worth a retry.
-    if (/^2[23]/.test(sqlState(error))) return { id: op.id, error: 'This change could not be saved.' };
+    if (/^2[23]/.test(errorCode(error))) return { id: op.id, error: 'This change could not be saved.' };
     throw error;
   }
-}
-
-function sqlState(error: unknown): string {
-  if (typeof error !== 'object' || !error) return '';
-  if ('code' in error && typeof error.code === 'string') return error.code;
-  return 'cause' in error ? sqlState(error.cause) : '';
 }
 
 async function saveOp(tx: Db, user: User, op: Op): Promise<void> {

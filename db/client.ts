@@ -10,6 +10,10 @@ async function connect(): Promise<Db> {
   const connectionString = process.env.DATABASE_URL;
   if (connectionString) {
     const pool = new Pool({ connectionString, max: 5 });
+    // The database closes connections when it sleeps or restarts, and the pool opens new ones by itself. But
+    // an error nobody listens for would take the server down: idle ones report to the pool, busy ones don't.
+    pool.on('error', (error) => console.warn('Lost a database connection:', error.message));
+    pool.on('connect', (client) => client.on('error', () => {}));
     attachDatabasePool(pool);
     return drizzle(pool, { schema });
   }
