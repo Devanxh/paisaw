@@ -324,3 +324,74 @@ test('archiving is for one person, and can be taken back', async () => {
   assert.deepEqual(await send(ravi, op({ type: 'group.archive', groupId, archived: false })), [null]);
   assert.deepEqual(await archivedBy(), []);
 });
+
+test('many changes together: the good ones count, the bad ones say why, in the order they were sent', async () => {
+  const [first, second, bad] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  const meera = crypto.randomUUID();
+  const errors = await send(
+    asha,
+    dinner(first),
+    { id: 'x', type: 'nonsense' },
+    op({ type: 'member.add', groupId, memberId: meera, name: 'Meera', userId: null }),
+    dinner(second, { description: 'With Meera', entries: [{ memberId: meera, value: 1 }] }),
+    dinner(bad, { payers: [{ memberId: ashaId, value: 5 }] }),
+    dinner(first, { baseRev: 1, description: 'Edited' }),
+    op({ type: 'expense.delete', groupId, expenseId: second, baseRev: 1 }),
+  );
+  assert.deepEqual(
+    errors.map((error) => error !== null),
+    [false, true, false, false, true, false, false],
+  );
+  const group = await read(asha);
+  const found = (id: string) => group.expenses.find((expense) => expense.id === id);
+  assert.equal(found(first)?.description, 'Edited');
+  assert.deepEqual(
+    found(first)?.events.map((event) => event.kind),
+    ['edit'],
+  );
+  assert.equal(found(second)?.deleted, true);
+  assert.equal(found(bad), undefined);
+  assert.equal(netBalances(group).get(meera), 0);
+});
+
+test('a refused change is checked again when it is sent again', async () => {
+  const change = dinner(crypto.randomUUID(), { baseRev: 1 });
+  assert.match((await send(asha, change))[0] ?? '', /no longer exists/);
+  assert.match((await send(asha, change))[0] ?? '', /no longer exists/);
+});
+
+test('an expense can’t be written over one in another group, and the rest of the batch is saved', async () => {
+  const [mine, other, raviOther] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  await send(asha, dinner(mine));
+  const theirs = { groupId: other, payers: [{ memberId: raviOther, value: 1001 }] };
+  const entries = [{ memberId: raviOther, value: 1 }];
+  const fine = crypto.randomUUID();
+  const errors = await send(
+    ravi,
+    op({
+      type: 'group.create',
+      groupId: other,
+      name: 'Other',
+      icon: '🏠',
+      currency: 'INR',
+      memberId: raviOther,
+    }),
+    dinner(mine, { ...theirs, entries, description: 'Stolen' }),
+    dinner(fine, { ...theirs, entries }),
+  );
+  assert.deepEqual(errors, [null, 'This change could not be saved.', null]);
+  assert.equal((await read(asha)).expenses[0]?.description, 'Dinner');
+  assert.deepEqual(
+    (await read(ravi)).expenses.map((expense) => expense.id),
+    [fine],
+  );
+});
+
+test('nothing after deleting a group brings it back', async () => {
+  const errors = await send(
+    asha,
+    op({ type: 'group.delete', groupId }),
+    op({ type: 'group.create', groupId, name: 'Again', icon: '🏠', currency: 'INR', memberId: ashaId }),
+  );
+  assert.deepEqual(errors, [null, 'This group was deleted.']);
+});

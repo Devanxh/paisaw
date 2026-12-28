@@ -9,7 +9,8 @@ export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 async function connect(): Promise<Db> {
   const connectionString = process.env.DATABASE_URL;
   if (connectionString) {
-    const pool = new Pool({ connectionString, max: 5 });
+    // Without a limit, a database that is switched off leaves every request hanging and nothing in the logs.
+    const pool = new Pool({ connectionString, max: 5, connectionTimeoutMillis: 10_000 });
     // The database closes connections when it sleeps or restarts, and the pool opens new ones by itself. But
     // an error nobody listens for would take the server down: idle ones report to the pool, busy ones don't.
     pool.on('error', (error) => console.warn('Lost a database connection:', error.message));

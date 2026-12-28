@@ -3,7 +3,7 @@ import type { Db } from '../db/client.ts';
 import { expenses, groups, members } from '../db/schema.ts';
 import { addDueCopies } from '../lib/repeat.ts';
 import type { User } from '../lib/types.ts';
-import { persistExpense } from './expenses.ts';
+import { persistExpenses } from './expenses.ts';
 import { loadGroups } from './groups.ts';
 
 /** A new day starts at midnight in India, whatever clock the server keeps. */
@@ -38,13 +38,13 @@ export async function addDueExpenses(db: Db, user: User, today = indianDay.forma
 async function addCopies(tx: Db, groupId: string, expenseId: string, today: string): Promise<void> {
   // Two people opening the app together wait for each other here, and the second finds nothing due.
   await tx.select({ id: groups.id }).from(groups).where(eq(groups.id, groupId)).for('update');
-  const [group] = await loadGroups(tx, [groupId], expenseId);
+  const [group] = await loadGroups(tx, [groupId], [expenseId]);
   const expense = group?.expenses[0];
   if (!group || !expense) return;
   const changed = addDueCopies(expense, today, new Date().toISOString());
   if (changed.length === 0) return;
   const after = { ...group, expenses: changed };
-  for (const { id } of changed) await persistExpense(tx, id, group, after);
+  await persistExpenses(tx, group, after);
   await tx
     .update(groups)
     .set({ version: sql`${groups.version} + 1` })

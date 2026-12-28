@@ -1,29 +1,50 @@
-import { eq, inArray } from 'drizzle-orm';
+import { getTableColumns, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { expenseEvents, expenses, expenseShares } from '../db/schema.ts';
-import type { Group } from '../lib/types.ts';
+import type { Expense, Group } from '../lib/types.ts';
 
-/** Writes one expense, and its shares and events only if they changed. */
-export async function persistExpense(tx: Db, id: string, before: Group, after: Group): Promise<void> {
-  const expense = after.expenses.find((item) => item.id === id);
-  if (!expense) return;
-  const old = before.expenses.find((item) => item.id === id);
-  const { shares, events, ...row } = expense;
-  if (old) await tx.update(expenses).set(row).where(eq(expenses.id, id));
-  else await tx.insert(expenses).values({ ...row, groupId: after.id });
+/** For a row that exists: every column takes the value that was sent, except where it belongs. */
+const { id: _id, groupId: _groupId, ...changeable } = getTableColumns(expenses);
+const newValues = Object.fromEntries(
+  Object.entries(changeable).map(([key, column]) => [key, sql.raw(`excluded."${column.name}"`)]),
+);
 
-  const known = new Set(old?.events.map((event) => event.id));
-  const added = events.filter((event) => !known.has(event.id));
-  if (added.length > 0) {
-    await tx.insert(expenseEvents).values(added.map((event) => ({ ...event, expenseId: id })));
+/** Writes the expenses that differ, all together, and their shares and events only if those changed. */
+export async function persistExpenses(tx: Db, before: Group | null, after: Group): Promise<void> {
+  const old = new Map(before?.expenses.map((expense) => [expense.id, expense]));
+  const changed = after.expenses.filter((expense) => old.get(expense.id) !== expense);
+  if (changed.length === 0) return;
+
+  const toRow = ({ shares: _shares, events: _events, ...row }: Expense) => ({ ...row, groupId: after.id });
+  const added = changed.filter(({ id }) => !old.has(id));
+  const edited = changed.filter(({ id }) => old.has(id));
+  // Kept apart, so that a new expense with the ID of one in another group is refused, not written over it.
+  if (added.length > 0) await tx.insert(expenses).values(added.map(toRow));
+  if (edited.length > 0) {
+    await tx
+      .insert(expenses)
+      .values(edited.map(toRow))
+      .onConflictDoUpdate({ target: expenses.id, set: newValues });
   }
-  const kept = new Set(events.map((event) => event.id));
-  const gone = [...known].filter((eventId) => !kept.has(eventId));
-  if (gone.length > 0) await tx.delete(expenseEvents).where(inArray(expenseEvents.id, gone));
 
-  if (old?.shares === shares) return;
-  if (old) await tx.delete(expenseShares).where(eq(expenseShares.expenseId, id));
-  await tx
-    .insert(expenseShares)
-    .values(shares.map((share, position) => ({ ...share, expenseId: id, position })));
+  const newEvents = changed.flatMap(({ id, events }) => {
+    const known = new Set(old.get(id)?.events.map((event) => event.id));
+    return events.filter((event) => !known.has(event.id)).map((event) => ({ ...event, expenseId: id }));
+  });
+  if (newEvents.length > 0) await tx.insert(expenseEvents).values(newEvents);
+  const goneEvents = edited.flatMap(({ id, events }) => {
+    const kept = new Set(events.map((event) => event.id));
+    return (old.get(id)?.events ?? []).filter((event) => !kept.has(event.id)).map((event) => event.id);
+  });
+  if (goneEvents.length > 0) await tx.delete(expenseEvents).where(inArray(expenseEvents.id, goneEvents));
+
+  const split = changed.filter(({ id, shares }) => old.get(id)?.shares !== shares);
+  const splitAgain = split.filter(({ id }) => old.has(id)).map(({ id }) => id);
+  if (splitAgain.length > 0) {
+    await tx.delete(expenseShares).where(inArray(expenseShares.expenseId, splitAgain));
+  }
+  const shares = split.flatMap((expense) =>
+    expense.shares.map((share, position) => ({ ...share, expenseId: expense.id, position })),
+  );
+  if (shares.length > 0) await tx.insert(expenseShares).values(shares);
 }

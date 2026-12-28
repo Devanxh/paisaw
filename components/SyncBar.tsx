@@ -21,7 +21,7 @@ const SAFE = 'Everything is saved on this device.';
 
 /** Appears only when something hasn't reached the server. */
 export function SyncBar() {
-  const { pending, syncError, serverFailed } = useStore();
+  const { pending, syncError } = useStore();
   const online = useSyncExternalStore(
     subscribe,
     () => navigator.onLine,
@@ -49,11 +49,7 @@ export function SyncBar() {
           <div className="mt-3 flex min-h-11 items-center gap-2.5 rounded-xl bg-sunken py-1 pr-1.5 pl-3.5 text-quiet">
             <CloudOff className="size-4 shrink-0" aria-hidden />
             <p aria-live="polite" className="flex-1 py-1.5">
-              {online
-                ? serverFailed
-                  ? 'The server had a problem.'
-                  : 'Can’t reach the server.'
-                : 'You’re offline.'}{' '}
+              {online ? syncError : 'You’re offline.'}{' '}
               {waiting > 0
                 ? `${count(waiting, 'change')} still to sync. ${SAFE}`
                 : online

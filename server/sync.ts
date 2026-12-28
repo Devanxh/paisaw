@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db/client.ts';
 import { appliedOps, groups, members } from '../db/schema.ts';
@@ -7,7 +7,7 @@ import { applyOp } from '../lib/apply.ts';
 import { type Op, type OpResult, opSchema, type SyncResponse } from '../lib/ops.ts';
 import { RuleError } from '../lib/split.ts';
 import type { Group, User } from '../lib/types.ts';
-import { persistExpense } from './expenses.ts';
+import { persistExpenses } from './expenses.ts';
 import { knownUpi, loadGroups } from './groups.ts';
 import { errorCode, retryIfDropped } from './dropped.ts';
 import { addDueExpenses } from './repeat.ts';
@@ -24,8 +24,7 @@ export const sync = (db: Db, user: User, request: Request): Promise<SyncResponse
   retryIfDropped(() => syncOnce(db, user, request));
 
 async function syncOnce(db: Db, user: User, request: Request): Promise<SyncResponse> {
-  const results: OpResult[] = [];
-  for (const raw of request.ops) results.push(await runOp(db, user, raw));
+  const results = await runOps(db, user, request.ops);
   await addDueExpenses(db, user);
 
   const mine = await db
@@ -46,50 +45,104 @@ async function syncOnce(db: Db, user: User, request: Request): Promise<SyncRespo
   };
 }
 
-async function runOp(db: Db, user: User, raw: unknown): Promise<OpResult> {
-  const parsed = opSchema.safeParse(raw);
-  if (!parsed.success) {
-    const id = typeof raw === 'object' && raw && 'id' in raw ? String(raw.id) : '';
-    return { id, error: 'This change could not be read.' };
+type Batch = { groupId: string; ops: Op[] };
+
+/** Changes to one group that follow each other are saved together. An import is a single batch. */
+async function runOps(db: Db, user: User, raw: unknown[]): Promise<OpResult[]> {
+  const results: OpResult[] = [];
+  let batch: Batch | null = null;
+  const finish = async () => {
+    if (batch) results.push(...(await runBatch(db, user, batch)));
+    batch = null;
+  };
+  for (const item of raw) {
+    const { data: op } = opSchema.safeParse(item);
+    if (!op || op.groupId !== batch?.groupId) await finish();
+    if (op) {
+      batch ??= { groupId: op.groupId, ops: [] };
+      batch.ops.push(op);
+    } else {
+      const id = typeof item === 'object' && item && 'id' in item ? String(item.id) : '';
+      results.push({ id, error: 'This change could not be read.' });
+    }
   }
-  const op = parsed.data;
+  await finish();
+  return results;
+}
+
+async function runBatch(db: Db, user: User, batch: Batch): Promise<OpResult[]> {
   try {
-    await db.transaction((tx) => saveOp(tx, user, op));
-    return { id: op.id, error: null };
+    return await db.transaction((tx) => saveBatch(tx, user, batch));
   } catch (error) {
-    if (error instanceof RuleError) return { id: op.id, error: error.message };
-    // The data itself was refused, so sending it again can't help. Anything else is worth a retry.
-    if (/^2[23]/.test(errorCode(error))) return { id: op.id, error: 'This change could not be saved.' };
-    throw error;
+    // Only when the data itself was refused is there no point in sending it again.
+    if (!/^2[23]/.test(errorCode(error))) throw error;
+    const { groupId, ops } = batch;
+    const [only] = ops;
+    if (only && ops.length === 1) return [{ id: only.id, error: 'This change could not be saved.' }];
+    // One of them is to blame. The others still count.
+    const results: OpResult[] = [];
+    for (const op of ops) results.push(...(await runBatch(db, user, { groupId, ops: [op] })));
+    return results;
   }
 }
 
-async function saveOp(tx: Db, user: User, op: Op): Promise<void> {
-  const firstTime = await tx
+/**
+ * Works out every change in memory and writes the outcome once. The number of trips to the database is the
+ * same for one change as for a hundred, which matters when it is far away.
+ */
+async function saveBatch(tx: Db, user: User, { groupId, ops }: Batch): Promise<OpResult[]> {
+  const remembered = await tx
     .insert(appliedOps)
-    .values({ id: op.id })
+    .values(ops.map(({ id }) => ({ id })))
     .onConflictDoNothing()
     .returning({ id: appliedOps.id });
-  if (firstTime.length === 0) return;
+  const fresh = new Set(remembered.map(({ id }) => id));
+  if (fresh.size === 0) return ops.map(({ id }) => ({ id, error: null }));
 
   // Locking the group makes changes to it happen one at a time.
   const [locked] = await tx
     .select({ deletedAt: groups.deletedAt })
     .from(groups)
-    .where(eq(groups.id, op.groupId))
+    .where(eq(groups.id, groupId))
     .for('update');
-  if (locked?.deletedAt) throw new RuleError('This group was deleted.');
+  let deleted = Boolean(locked?.deletedAt);
+  const [before = null] = locked && !deleted ? await loadGroups(tx, [groupId], expensesNeeded(ops)) : [];
 
-  const [before = null] = locked ? await loadGroups(tx, [op.groupId], expensesNeeded(op)) : [];
-  const after = applyOp(before, op, user, new Date().toISOString());
-  if (op.type === 'member.add' && op.userId) await checkKnownPerson(tx, user.id, op.userId);
-  await persist(tx, op, before, after);
+  let after = before;
+  let newInvite = false;
+  const start = Date.now();
+  const results: OpResult[] = [];
+  for (const [index, op] of ops.entries()) {
+    // Saved before, or twice in this batch.
+    if (!fresh.delete(op.id)) {
+      results.push({ id: op.id, error: null });
+      continue;
+    }
+    try {
+      if (deleted) throw new RuleError('This group was deleted.');
+      // A millisecond apart, so that things added together keep their order.
+      const next = applyOp(after, op, user, new Date(start + index).toISOString());
+      if (op.type === 'member.add' && op.userId) await checkKnownPerson(tx, user.id, op.userId);
+      after = next;
+      deleted = next === null;
+      newInvite ||= op.type === 'group.resetInvite';
+      results.push({ id: op.id, error: null });
+    } catch (error) {
+      if (!(error instanceof RuleError)) throw error;
+      results.push({ id: op.id, error: error.message });
+    }
+  }
+
+  const refused = results.flatMap(({ id, error }) => (error ? [id] : []));
+  if (refused.length > 0) await tx.delete(appliedOps).where(inArray(appliedOps.id, refused));
+  if (after !== before || newInvite) await persist(tx, groupId, before, after, newInvite);
+  return results;
 }
 
-/** Which expenses the rules need to see: all of them, one of them, or none. */
-function expensesNeeded(op: Op): string | null | undefined {
-  if ('expenseId' in op) return op.expenseId;
-  return op.type === 'member.remove' ? undefined : null;
+/** The expenses the rules need to see: those being changed, or all of them for someone's balance. */
+function expensesNeeded(ops: Op[]): string[] | undefined {
+  if (ops.some((op) => op.type === 'member.remove')) return undefined;
+  return ops.flatMap((op) => ('expenseId' in op ? [op.expenseId] : []));
 }
 
 /** You can only add someone's account to a group if you already share a group with them. */
@@ -111,42 +164,53 @@ async function checkKnownPerson(tx: Db, userId: string, otherId: string): Promis
   if (shared.length === 0) throw new RuleError('Send this person the invite link instead.');
 }
 
-async function persist(tx: Db, op: Op, before: Group | null, after: Group | null): Promise<void> {
+/** Writes the difference between a group as it was and as it should be. */
+async function persist(
+  tx: Db,
+  groupId: string,
+  before: Group | null,
+  after: Group | null,
+  newInvite: boolean,
+): Promise<void> {
   if (!after) {
     await tx
       .update(groups)
       .set({ deletedAt: sql`now()` })
-      .where(eq(groups.id, op.groupId));
+      .where(eq(groups.id, groupId));
     return;
   }
-  if (!before) {
-    const { members: people, expenses: _, ...group } = after;
+  if (before) {
+    const { name, icon, simplify } = after;
+    await tx
+      .update(groups)
+      .set({
+        name,
+        icon,
+        simplify,
+        version: sql`${groups.version} + 1`,
+        ...(newInvite && { inviteCode: newInviteCode() }),
+      })
+      .where(eq(groups.id, groupId));
+  } else {
+    const { members: _members, expenses: _expenses, ...group } = after;
     await tx.insert(groups).values({ ...group, inviteCode: newInviteCode(), version: 1 });
-    const upi = await knownUpi(tx, group.ownerId);
-    await tx.insert(members).values(people.map((person) => ({ ...person, upi, groupId: group.id })));
-    return;
   }
+  await persistMembers(tx, before, after);
+  await persistExpenses(tx, before, after);
+}
 
-  const details = { name: after.name, icon: after.icon, simplify: after.simplify };
-  await tx
-    .update(groups)
-    .set({
-      ...details,
-      version: sql`${groups.version} + 1`,
-      ...(op.type === 'group.resetInvite' && { inviteCode: newInviteCode() }),
-    })
-    .where(eq(groups.id, op.groupId));
-
+async function persistMembers(tx: Db, before: Group | null, after: Group): Promise<void> {
+  const old = new Map(before?.members.map((member) => [member.id, member]));
+  const added: (typeof members.$inferInsert)[] = [];
   for (const member of after.members) {
-    const old = before.members.find((item) => item.id === member.id);
-    if (old === member) continue;
+    if (old.get(member.id) === member) continue;
     const { id, name, userId, upi, removed, archived } = member;
-    if (old) await tx.update(members).set({ name, upi, removed, archived }).where(eq(members.id, id));
-    else {
-      const known = userId ? await knownUpi(tx, userId) : upi;
-      await tx.insert(members).values({ id, groupId: op.groupId, name, userId, upi: known, removed });
+    if (old.has(id)) {
+      await tx.update(members).set({ name, upi, removed, archived }).where(eq(members.id, id));
+    } else {
+      const known = userId && !upi ? await knownUpi(tx, userId) : upi;
+      added.push({ id, groupId: after.id, name, userId, upi: known, removed, archived });
     }
   }
-
-  if ('expenseId' in op) await persistExpense(tx, op.expenseId, before, after);
+  if (added.length > 0) await tx.insert(members).values(added);
 }

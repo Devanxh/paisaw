@@ -33,10 +33,10 @@ function toEvent(row: typeof expenseEvents.$inferSelect): ExpenseEvent {
   return { ...event, kind };
 }
 
-/** Reads whole groups. `expenseId` limits it to one expense, and null leaves expenses out. */
-export async function loadGroups(db: Db, ids: string[], expenseId?: string | null): Promise<Group[]> {
+/** Reads whole groups, or only some of their expenses. An empty list leaves expenses out. */
+export async function loadGroups(db: Db, ids: string[], expenseIds?: string[]): Promise<Group[]> {
   if (ids.length === 0) return [];
-  const wanted = and(inArray(expenses.groupId, ids), expenseId ? eq(expenses.id, expenseId) : undefined);
+  const wanted = and(inArray(expenses.groupId, ids), expenseIds && inArray(expenses.id, expenseIds));
   // One after another, because a transaction has a single connection.
   const groupRows = await db.select().from(groups).where(inArray(groups.id, ids));
   const memberRows = await db
@@ -45,7 +45,7 @@ export async function loadGroups(db: Db, ids: string[], expenseId?: string | nul
     .leftJoin(users, eq(users.id, members.userId))
     .where(inArray(members.groupId, ids))
     .orderBy(asc(members.position));
-  const expenseRows = expenseId === null ? [] : await db.select().from(expenses).where(wanted);
+  const expenseRows = expenseIds?.length === 0 ? [] : await db.select().from(expenses).where(wanted);
   const shareRows =
     expenseRows.length === 0
       ? []

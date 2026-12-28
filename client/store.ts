@@ -5,7 +5,7 @@ import { USER_KEY } from '@/lib/brand';
 import type { Op, OpInput, SyncResponse } from '@/lib/ops';
 import { RuleError } from '@/lib/split';
 import type { Group, User } from '@/lib/types';
-import { ApiError, callApi } from './api';
+import { ApiError, callApi, explain } from './api';
 import { databaseName, type LocalDb, openLocal, type Pending, readLocal } from './local-db';
 
 /**
@@ -18,8 +18,6 @@ type State = {
   groups: Group[] | null;
   pending: Pending[];
   syncError: string | null;
-  /** The last try got an answer, so the internet isn't what's wrong. */
-  serverFailed: boolean;
   /** The server has confirmed who this is, so changes can be sent. */
   signedIn: boolean;
 };
@@ -29,11 +27,9 @@ const EMPTY: State = {
   groups: null,
   pending: [],
   syncError: null,
-  serverFailed: false,
   signedIn: false,
 };
-/** Few enough that a slow database still answers in time, and a long import shows progress. */
-const MAX_OPS_PER_SYNC = 40;
+const MAX_OPS_PER_SYNC = 100;
 
 let state = EMPTY;
 let local: LocalDb | null = null;
@@ -194,10 +190,7 @@ async function syncOnce(): Promise<void> {
   } catch (error) {
     // The login has run out. The app checks it again and asks for a new one.
     if (error instanceof ApiError && error.status === 401) setState({ signedIn: false });
-    setState({
-      syncError: error instanceof Error ? error.message : 'Could not sync.',
-      serverFailed: error instanceof ApiError && error.status >= 500,
-    });
+    setState({ syncError: explain(error) });
     return;
   }
   // Someone else signed in while this was on its way.
@@ -224,7 +217,7 @@ async function syncOnce(): Promise<void> {
   localStorage.setItem(USER_KEY, JSON.stringify(reply.user));
   const nothingNew = state.groups && sending.length === 0 && reply.changed.length === 0;
   const nothingGone = groups.every((group) => keep.has(group.id));
-  setState({ user: reply.user, syncError: null, serverFailed: false });
+  setState({ user: reply.user, syncError: null });
   if (!nothingNew || !nothingGone) {
     await refresh();
     otherTabs?.postMessage('changed');

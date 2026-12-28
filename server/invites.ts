@@ -10,7 +10,7 @@ async function findInvited(db: Db, code: string) {
     .select({ id: groups.id })
     .from(groups)
     .where(and(eq(groups.inviteCode, code), isNull(groups.deletedAt)));
-  const [group] = row ? await loadGroups(db, [row.id], null) : [];
+  const [group] = row ? await loadGroups(db, [row.id], []) : [];
   if (!group) throw new RuleError('This invite link no longer works. Ask for a new one.');
   return group;
 }
@@ -39,7 +39,7 @@ export async function acceptInvite(
   return db.transaction(async (tx) => {
     const { id } = await findInvited(tx, code);
     await tx.select({ id: groups.id }).from(groups).where(eq(groups.id, id)).for('update');
-    const [group] = await loadGroups(tx, [id], null);
+    const [group] = await loadGroups(tx, [id], []);
     const mine = group?.members.find((member) => member.userId === user.id);
     if (mine && !mine.removed) return id;
 

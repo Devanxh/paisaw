@@ -200,8 +200,9 @@ has. The server applies the changes in order, then returns only the groups that 
 - Comments don't raise the revision, so writing one never gets in the way of an edit.
 - Local balances are the last server copy with waiting changes applied on top.
 
-It sends 40 changes at a time. If the database drops the connection halfway, the server runs the request once
-more. Changes already saved are skipped, so nothing is doubled.
+Up to 100 changes go at a time. Those to the same group are worked out together and written once, so a hundred
+take about as long as one, even when the database is far away. If the database drops the connection halfway,
+the server runs the request once more. Changes already saved are skipped, so nothing is doubled.
 
 ### Data
 
