@@ -146,7 +146,7 @@ test('the spreadsheet adds up, and typed text can’t run as a formula', () => {
     updatedAt: '',
     deleted: false,
   };
-  const person = { userId: null, imageUrl: null, upi: null, removed: false };
+  const person = { userId: null, imageUrl: null, upi: null, removed: false, archived: false };
   const group: Group = {
     id: 'g',
     name: 'Trip',

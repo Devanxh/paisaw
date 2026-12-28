@@ -1,16 +1,18 @@
 'use client';
 
-import { ArrowLeft, Plus, Settings } from 'lucide-react';
+import { Archive, ArrowLeft, Plus } from 'lucide-react';
 import { memo, useMemo } from 'react';
+import { unarchive } from '@/client/groups';
 import { goHome, openSheet, setTab } from '@/client/navigate';
 import { groupHue } from '@/lib/look';
-import { friendBalances } from '@/lib/overview';
+import { friendBalances, isArchived } from '@/lib/overview';
 import { activeMembers, findMe } from '@/lib/people';
 import type { Group } from '@/lib/types';
 import { FloatingAddButton } from './AddButton';
 import { BalanceCard } from './BalanceCard';
 import { Balances } from './Balances';
 import { ExpenseList } from './ExpenseList';
+import { GroupMenu } from './GroupMenu';
 import { AvatarStack, GroupTile } from './icons';
 import { SpendingCard } from './SpendingCard';
 import { Totals } from './Totals';
@@ -50,10 +52,17 @@ export const GroupView = memo(function GroupView({ group, userId, tab }: Props) 
         >
           <AvatarStack members={people} />
         </button>
-        <IconButton label="Group settings" onClick={() => openSheet('settings')} className="-mr-3 -ml-1.5">
-          <Settings className="size-5" />
-        </IconButton>
+        <GroupMenu group={group} userId={userId} />
       </header>
+      {isArchived(group, userId) && (
+        <div className="mb-4 flex items-center gap-3 rounded-xl bg-sunken py-1.5 pr-1.5 pl-3.5 text-sm">
+          <Archive className="size-4 shrink-0 text-quiet" aria-hidden />
+          <p className="min-w-0 flex-1">You archived this group.</p>
+          <Button size="small" look="quiet" onClick={() => void unarchive(group)}>
+            Unarchive
+          </Button>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_25rem]">
         <div className="min-w-0 space-y-4">

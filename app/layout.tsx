@@ -32,7 +32,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {children}
         <Toaster
           position="top-center"
+          // Clear of the button to add an expense.
+          mobileOffset={{ bottom: '6rem' }}
           toastOptions={{
+            classNames: { description: 'text-quiet!' },
             style: {
               background: 'var(--raised)',
               color: 'var(--ink)',

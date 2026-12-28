@@ -29,6 +29,7 @@ export const opSchema = z.discriminatedUnion('type', [
     memberId: id,
   }),
   z.object({ ...base, ...details, type: z.literal('group.update'), simplify: z.boolean() }),
+  z.object({ ...base, type: z.literal('group.archive'), archived: z.boolean() }),
   z.object({ ...base, type: z.literal('group.delete') }),
   z.object({ ...base, type: z.literal('group.resetInvite') }),
   z.object({

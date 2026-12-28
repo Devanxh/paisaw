@@ -33,6 +33,8 @@ function describe(op: Op, group: Group | undefined): string {
       return `Creating ${op.name}`;
     case 'group.update':
       return `Changing the settings of ${op.name}`;
+    case 'group.archive':
+      return `${op.archived ? 'Archiving' : 'Unarchiving'} ${group?.name ?? 'a group'}`;
     case 'group.delete':
       return `Deleting ${group?.name ?? 'a group'}`;
     case 'group.resetInvite':

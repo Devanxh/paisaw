@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus } from 'lucide-react';
+import { Archive, Plus } from 'lucide-react';
 import { openGroup, openSheet } from '@/client/navigate';
 import type { Group } from '@/lib/types';
 import { GroupTile } from './icons';
@@ -10,7 +10,9 @@ const tile =
   'flex h-34 w-44 shrink-0 snap-start flex-col items-start rounded-[1.375rem] p-4 text-start transition-colors';
 
 /** Groups on phones, one swipe apart. Wide screens have them in the sidebar. */
-export function GroupStrip({ rows }: { rows: { group: Group; balance: number }[] }) {
+type Props = { rows: { group: Group; balance: number }[]; archived: number };
+
+export function GroupStrip({ rows, archived }: Props) {
   return (
     <section
       aria-label="Groups"
@@ -41,6 +43,21 @@ export function GroupStrip({ rows }: { rows: { group: Group; balance: number }[]
         </span>
         <span className="mt-auto font-semibold">New group</span>
       </button>
+      {archived > 0 && (
+        <button
+          type="button"
+          onClick={() => openSheet('archived')}
+          className={`${tile} border border-line text-quiet hover:bg-card`}
+        >
+          <span className="flex size-10 items-center justify-center rounded-xl bg-card">
+            <Archive className="size-5" aria-hidden />
+          </span>
+          <span className="mt-auto font-semibold">Archived</span>
+          <span className="text-sm">
+            {archived} {archived === 1 ? 'group' : 'groups'}
+          </span>
+        </button>
+      )}
     </section>
   );
 }

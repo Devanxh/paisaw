@@ -53,6 +53,7 @@ function group(expenses: Expense[], simplify = true): Group {
       imageUrl: null,
       upi: null,
       removed: false,
+      archived: false,
     })),
     expenses,
   };

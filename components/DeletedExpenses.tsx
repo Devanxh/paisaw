@@ -15,7 +15,9 @@ export function DeletedExpenses({ group }: { group: Group }) {
 
   return (
     <details>
-      <summary className="min-h-11 content-center font-medium">Deleted expenses ({deleted.length})</summary>
+      <summary data-base-ui-swipe-ignore className="min-h-11 content-center font-medium">
+        Deleted expenses ({deleted.length})
+      </summary>
       <ul className="divide-y divide-line">
         {deleted.map((expense) => (
           <li key={expense.id} className="flex items-center gap-3 py-2.5">

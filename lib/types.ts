@@ -70,6 +70,8 @@ export type Member = {
   /** Where to pay them. Once they have joined, only they can change it. */
   upi: string | null;
   removed: boolean;
+  /** They moved the group out of their own lists. It changes nothing for anyone else. */
+  archived: boolean;
 };
 
 export type Group = {

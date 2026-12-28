@@ -9,11 +9,20 @@ export const myBalance = (group: Group, userId: string) =>
 const lastUsed = (group: Group) =>
   group.expenses.reduce((latest, expense) => (expense.updatedAt > latest ? expense.updatedAt : latest), '');
 
+/** Archiving only changes where a group is listed. Its money still counts everywhere. */
+export const isArchived = (group: Group, userId: string) => findMe(group, userId)?.archived === true;
+
 export function byLastUsed(groups: Group[]): Group[] {
   const used = new Map(groups.map((group) => [group.id, lastUsed(group)]));
   return groups.toSorted(
     (a, b) => (used.get(b.id) ?? '').localeCompare(used.get(a.id) ?? '') || a.name.localeCompare(b.name),
   );
+}
+
+/** The groups to choose from for an expense: the archived ones only if there are no others. */
+export function groupsInUse(groups: Group[], userId: string): Group[] {
+  const inUse = groups.filter((group) => !isArchived(group, userId));
+  return byLastUsed(inUse.length > 0 ? inUse : groups);
 }
 
 export type Friend = {

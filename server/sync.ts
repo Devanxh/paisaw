@@ -141,8 +141,8 @@ async function persist(tx: Db, op: Op, before: Group | null, after: Group | null
   for (const member of after.members) {
     const old = before.members.find((item) => item.id === member.id);
     if (old === member) continue;
-    const { id, name, userId, upi, removed } = member;
-    if (old) await tx.update(members).set({ name, upi, removed }).where(eq(members.id, id));
+    const { id, name, userId, upi, removed, archived } = member;
+    if (old) await tx.update(members).set({ name, upi, removed, archived }).where(eq(members.id, id));
     else {
       const known = userId ? await knownUpi(tx, userId) : upi;
       await tx.insert(members).values({ id, groupId: op.groupId, name, userId, upi: known, removed });

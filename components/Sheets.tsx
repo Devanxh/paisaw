@@ -4,16 +4,19 @@ import { type ReactNode, useState } from 'react';
 import { closeSheet } from '@/client/navigate';
 import { discard, useStore } from '@/client/store';
 import { draftFromExpense, draftFromRefused } from '@/lib/draft';
-import { byLastUsed } from '@/lib/overview';
+import { groupsInUse } from '@/lib/overview';
 import { findMe } from '@/lib/people';
 import type { Group, User } from '@/lib/types';
 import { AddExpense } from './AddExpense';
+import { ArchivedGroups } from './ArchivedGroups';
 import { ExpenseDetails } from './ExpenseDetails';
 import { ExpenseForm } from './ExpenseForm';
 import { GroupSettings } from './GroupSettings';
-import { ImportSplitwise } from './ImportSplitwise';
+import { ImportGroup } from './import/ImportGroup';
+import { ImportInto } from './import/ImportInto';
 import { NewGroup } from './NewGroup';
 import { Refused } from './Refused';
+import { DeleteGroup, LeaveGroup } from './RemoveGroup';
 import { SettleForm } from './SettleForm';
 import { Sheet } from './Sheet';
 import { Empty } from './ui';
@@ -42,7 +45,10 @@ function useContent(sheet: string, { groups, group, user }: Omit<Props, 'sheet'>
 
   if (name === 'new-group')
     return { title: 'New group', body: <NewGroup groups={groups} userId={user.id} /> };
-  if (name === 'import') return { title: 'Import from Splitwise', body: <ImportSplitwise user={user} /> };
+  if (name === 'import') return { title: 'Import from Splitwise', body: <ImportGroup user={user} /> };
+  if (name === 'archived') {
+    return { title: 'Archived groups', body: <ArchivedGroups groups={groups} userId={user.id} /> };
+  }
   if (name === 'upi') {
     return { title: 'Your UPI ID', body: <UpiForm groups={groups} userId={user.id} /> };
   }
@@ -67,14 +73,15 @@ function useContent(sheet: string, { groups, group, user }: Omit<Props, 'sheet'>
     }
   }
 
-  const target = group ?? byLastUsed(groups)[0];
+  const choices = groupsInUse(groups, user.id);
+  const target = group ?? choices[0];
   if (name === 'expense' && !first && target) {
-    const body = <AddExpense groups={groups} group={target} userId={user.id} canSwitch={!group} />;
+    const body = <AddExpense groups={choices} group={target} userId={user.id} canSwitch={!group} />;
     return { title: 'Add expense', body };
   }
   if (name === 'repeat' && target) {
     const body = (
-      <AddExpense groups={groups} group={target} userId={user.id} canSwitch={!group} repeat="month" />
+      <AddExpense groups={choices} group={target} userId={user.id} canSwitch={!group} repeat="month" />
     );
     return { title: 'Repeating expense', body };
   }
@@ -83,6 +90,14 @@ function useContent(sheet: string, { groups, group, user }: Omit<Props, 'sheet'>
   if (group && me) {
     if (name === 'settings') {
       return { title: 'Group settings', body: <GroupSettings group={group} groups={groups} me={me} /> };
+    }
+    if (name === 'import-into') {
+      return { title: 'Import spreadsheet', body: <ImportInto group={group} user={user} /> };
+    }
+    if (name === 'remove') {
+      return group.ownerId === user.id
+        ? { title: `Delete ${group.name}?`, body: <DeleteGroup group={group} userId={user.id} /> }
+        : { title: `Leave ${group.name}?`, body: <LeaveGroup group={group} userId={user.id} me={me} /> };
     }
     if (name === 'settle') {
       const body = <SettleForm groups={groups} group={group} userId={user.id} from={first} to={second} />;

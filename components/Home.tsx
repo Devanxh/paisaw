@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { openExpense, openSheet } from '@/client/navigate';
 import { APP_NAME } from '@/lib/brand';
 import { mainCurrency } from '@/lib/insights';
-import { byLastUsed, friendBalances, latestExpenses, myBalance } from '@/lib/overview';
+import { friendBalances, groupsInUse, isArchived, latestExpenses, myBalance } from '@/lib/overview';
 import type { Group, User } from '@/lib/types';
 import { AccountMenu } from './AccountMenu';
 import { FloatingAddButton } from './AddButton';
@@ -25,14 +25,18 @@ const RECENT = 8;
 
 export function Home({ groups, user, signedIn }: { groups: Group[]; user: User; signedIn: boolean }) {
   const wide = useMedia('(min-width: 1024px)');
+  const choices = useMemo(() => groupsInUse(groups, user.id), [groups, user.id]);
   const rows = useMemo(
-    () => byLastUsed(groups).map((group) => ({ group, balance: myBalance(group, user.id) })),
-    [groups, user.id],
+    () =>
+      choices
+        .filter((group) => !isArchived(group, user.id))
+        .map((group) => ({ group, balance: myBalance(group, user.id) })),
+    [choices, user.id],
   );
   const friends = useMemo(() => friendBalances(groups, user.id), [groups, user.id]);
   const recent = useMemo(() => latestExpenses(groups, RECENT), [groups]);
   const currency = useMemo(() => mainCurrency(groups), [groups]);
-  const latest = rows[0]?.group;
+  const [latest] = choices;
 
   return (
     <main className="mx-auto max-w-xl px-4 pb-32 lg:max-w-7xl lg:px-6 lg:pb-8">
@@ -68,16 +72,10 @@ export function Home({ groups, user, signedIn }: { groups: Group[]; user: User; 
           <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
             {wide && (
               <Card title="Add an expense">
-                <AddExpense
-                  groups={rows.map((row) => row.group)}
-                  group={latest}
-                  userId={user.id}
-                  canSwitch
-                  inCard
-                />
+                <AddExpense groups={choices} group={latest} userId={user.id} canSwitch inCard />
               </Card>
             )}
-            <GroupStrip rows={rows} />
+            <GroupStrip rows={rows} archived={groups.length - rows.length} />
             <Card title="Recent" className="max-lg:order-2 lg:flex-1">
               {recent.length === 0 && <p className="text-quiet">Expenses you add show up here.</p>}
               <Rows>

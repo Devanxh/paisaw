@@ -1,5 +1,6 @@
 import { applyOp } from './apply.ts';
-import { suggestCategory } from './categories.ts';
+import { APP_NAME } from './brand.ts';
+import { CATEGORIES, suggestCategory } from './categories.ts';
 import { CURRENCIES, currencyDigits, parseDecimal } from './money.ts';
 import type { Op, OpInput } from './ops.ts';
 import { convert } from './rates.ts';
@@ -7,17 +8,19 @@ import { divide, type Entry, RuleError } from './split.ts';
 import type { Group, User } from './types.ts';
 
 /**
- * Reads the spreadsheet Splitwise exports for a group. It has a column for each person, but only with what
- * they paid minus their share, so who paid and who owes what is worked out again from that.
+ * Reads the spreadsheet Splitwise exports for a group, and the one this app does. Both have a column for
+ * each person, but only with what they paid minus their share, so who paid and who owes what is worked out
+ * again from that.
  */
 
 export type Currency = (typeof CURRENCIES)[number];
 
-type Row = {
+export type Row = {
   date: string;
   description: string;
   category: string;
   payment: boolean;
+  note: string;
   currency: Currency;
   amount: number;
   /** Paid minus owed, in the same order as the people. Adds up to zero. */
@@ -36,9 +39,11 @@ export type SplitwiseFile = {
   matches: boolean | null;
 };
 
-const COLUMNS = ['date', 'description', 'category', 'cost', 'currency'];
-const NOT_SPLITWISE =
-  'This doesn’t look like a Splitwise export. Choose the CSV file you downloaded from a Splitwise group.';
+const SPLITWISE_COLUMNS = ['date', 'description', 'category', 'cost', 'currency'];
+/** After these come the people, and then a note. */
+const OWN_COLUMNS = ['date', 'item', 'category', 'amount', 'currency'];
+const TOTAL_ROWS = new Set(['total balance', 'balance']);
+const UNKNOWN_FILE = `This isn’t a file from Splitwise or ${APP_NAME}. Choose the CSV file you downloaded from a group.`;
 
 /** Splitwise's categories that have a match here. For the rest, the description decides. */
 const CATEGORY_OF: Record<string, string> = {
@@ -94,22 +99,33 @@ function parseCsv(text: string): string[][] {
 const readMoney = (text: string, currency: Currency) =>
   parseDecimal(text.replace(/(\.\d*?)0+$/, '$1'), currencyDigits(currency));
 
+/** Our own export puts a ' before text that a spreadsheet would run as a formula. */
+const withoutGuard = (text: string) => text.replace(/^'(?=[=+\-@])/, '');
+
 const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text));
 
 export function readSplitwise(text: string): SplitwiseFile {
   const [head = [], ...lines] = parseCsv(text.replace(/^\uFEFF/, ''));
-  if (COLUMNS.some((name, index) => head[index]?.toLowerCase() !== name)) throw new RuleError(NOT_SPLITWISE);
-  const people = head.slice(COLUMNS.length).filter((name) => name !== '');
-  if (people.length === 0) throw new RuleError(NOT_SPLITWISE);
+  const startsWith = (columns: string[]) =>
+    columns.every((name, index) => head[index]?.toLowerCase() === name);
+  const isOwn = startsWith(OWN_COLUMNS);
+  if (!isOwn && !startsWith(SPLITWISE_COLUMNS)) throw new RuleError(UNKNOWN_FILE);
+  const readText = isOwn ? withoutGuard : (name: string) => name;
+  const people = head
+    .slice(OWN_COLUMNS.length, isOwn ? -1 : undefined)
+    .filter((name) => name !== '')
+    .map(readText);
+  if (people.length === 0) throw new RuleError(UNKNOWN_FILE);
 
   const rows: Row[] = [];
   const skipped: Skipped[] = [];
   const totals: { currency: Currency; nets: (number | null)[] }[] = [];
 
-  for (const [date = '', description = '', category = '', cost = '', code = '', ...cells] of lines) {
+  for (const [date = '', title = '', category = '', cost = '', code = '', ...cells] of lines) {
+    const description = readText(title);
     const skip = (reason: string, changesBalances = true) =>
       skipped.push({ date, description, reason, changesBalances });
-    const isTotal = cost === '' && description.toLowerCase() === 'total balance';
+    const isTotal = cost === '' && TOTAL_ROWS.has(description.toLowerCase());
     const currency = CURRENCIES.find((item) => item === code);
     if (!currency) {
       if (!isTotal) skip(code ? `${code} isn’t supported here yet.` : 'It has no currency.');
@@ -131,7 +147,8 @@ export function readSplitwise(text: string): SplitwiseFile {
       skip('Its amounts don’t add up.');
     } else {
       const payment = category.toLowerCase() === 'payment';
-      rows.push({ date, description, category, payment, currency, amount, nets: known });
+      const note = isOwn ? readText(cells[people.length] ?? '') : '';
+      rows.push({ date, description, category, payment, note, currency, amount, nets: known });
     }
   }
   if (rows.length === 0) throw new RuleError('There is nothing to import in this file.');
@@ -156,7 +173,17 @@ export function readSplitwise(text: string): SplitwiseFile {
 export const severalPaid = (row: Row) => row.nets.filter((net) => net > 0).length > 1;
 
 const GUESSED_NOTE =
-  'From Splitwise. Several people paid, and its file doesn’t say how much each of them did, so that part is a guess. The balances are right.';
+  'Imported. Several people paid, and the file doesn’t say how much each of them did, so that part is a guess. The balances are right.';
+
+const categoryOf = ({ category, description }: Row): string => {
+  const name = category.toLowerCase();
+  const own = CATEGORIES.find((item) => item.id !== 'other' && item.label.toLowerCase() === name);
+  return CATEGORY_OF[name] ?? own?.id ?? suggestCategory(description) ?? 'other';
+};
+
+/** What an expense made from this row is called. */
+export const titleOf = (row: Row): string =>
+  row.description.slice(0, 120).trim() || (row.payment ? 'Payment' : 'Expense');
 
 /** Who paid and who owes, by position in the list of people. */
 function sidesOf({ amount, nets }: Row): { paid: number[]; owed: number[] } {
@@ -175,7 +202,7 @@ function sidesOf({ amount, nets }: Row): { paid: number[]; owed: number[] } {
 
 type Target = { groupId: string; currency: Currency; memberIds: string[]; rate: number };
 
-function toExpense(row: Row, { groupId, currency, memberIds, rate }: Target): OpInput {
+export function toExpense(row: Row, { groupId, currency, memberIds, rate }: Target): OpInput {
   const foreign = row.currency !== currency;
   const amount = foreign ? Math.max(1, convert(row.amount, row.currency, currency, rate)) : row.amount;
   const entriesOf = (values: number[]): Entry[] =>
@@ -195,13 +222,11 @@ function toExpense(row: Row, { groupId, currency, memberIds, rate }: Target): Op
     expenseId: crypto.randomUUID(),
     baseRev: 0,
     kind: payment ? 'payment' : 'expense',
-    description: row.description.slice(0, 120).trim() || (payment ? 'Payment' : 'Expense'),
+    description: titleOf(row),
     amount,
-    category: payment
-      ? 'other'
-      : (CATEGORY_OF[row.category.toLowerCase()] ?? suggestCategory(row.description) ?? 'other'),
+    category: payment ? 'other' : categoryOf(row),
     date: row.date,
-    note: severalPaid(row) ? GUESSED_NOTE : '',
+    note: (row.note || (severalPaid(row) ? GUESSED_NOTE : '')).slice(0, 1000),
     method: equal ? 'equal' : 'exact',
     repeat: null,
     items: null,
@@ -212,8 +237,8 @@ function toExpense(row: Row, { groupId, currency, memberIds, rate }: Target): Op
 }
 
 /** Two people in a group can't share a name here, so a second Rahul becomes "Rahul 2". */
-function uniqueNames(names: string[], taken: string): string[] {
-  const used = new Set([taken.toLowerCase()]);
+export function uniqueNames(names: string[], taken: string[]): string[] {
+  const used = new Set(taken.map((name) => name.toLowerCase()));
   return names.map((full) => {
     const name = full.slice(0, 56).trim();
     let unique = name;
@@ -242,7 +267,7 @@ export function importOps(file: SplitwiseFile, choices: ImportChoices): OpInput[
   const others = people.filter((item) => item !== mine);
   const names = uniqueNames(
     others.map((item) => item.person),
-    myName,
+    [myName],
   );
   const memberIds = people.map((item) => item.memberId);
   return [
@@ -272,7 +297,7 @@ export function nameFromFile(fileName: string): string {
   return (name.charAt(0).toUpperCase() + name.slice(1)).slice(0, 60);
 }
 
-const firstName = (name: string) => name.toLowerCase().split(/\s+/)[0];
+export const firstName = (name: string) => name.toLowerCase().split(/\s+/)[0];
 
 /** The person in the file whose name fits, if only one does. */
 export function guessMe(people: string[], myName: string): number | null {
@@ -284,10 +309,10 @@ export function guessMe(people: string[], myName: string): number | null {
 }
 
 /** The group as it will look, worked out by the same rules that save it. */
-export function previewImport(ops: OpInput[], user: User): Group | null {
+export function previewImport(ops: OpInput[], user: User, before: Group | null = null): Group | null {
   const now = new Date().toISOString();
   return ops.reduce<Group | null>(
     (group, op) => applyOp(group, { ...op, id: crypto.randomUUID(), at: now } as Op, user, now),
-    null,
+    before,
   );
 }

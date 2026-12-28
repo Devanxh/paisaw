@@ -308,3 +308,19 @@ test('what was paid in another currency is kept with the expense', async () => {
   const same = { ...spent, currency: 'INR' } as const;
   assert.match((await send(asha, dinner(crypto.randomUUID(), { spent: same })))[0] ?? '', /other than/);
 });
+
+test('archiving is for one person, and can be taken back', async () => {
+  await raviJoins();
+  assert.deepEqual(await send(ravi, op({ type: 'group.archive', groupId, archived: true })), [null]);
+  const archivedBy = async () =>
+    (await read(asha)).members.filter((member) => member.archived).map((member) => member.name);
+  assert.deepEqual(await archivedBy(), ['Ravi']);
+  assert.deepEqual(await send(asha, dinner(crypto.randomUUID())), [null]);
+  assert.deepEqual(await archivedBy(), ['Ravi']);
+  assert.match(
+    (await send(stranger, op({ type: 'group.archive', groupId, archived: true })))[0] ?? '',
+    /no longer in this group/,
+  );
+  assert.deepEqual(await send(ravi, op({ type: 'group.archive', groupId, archived: false })), [null]);
+  assert.deepEqual(await archivedBy(), []);
+});

@@ -13,6 +13,7 @@ const person = (id: string, name: string, userId: string | null): Member => ({
   imageUrl: null,
   upi: null,
   removed: false,
+  archived: false,
 });
 
 function expense(description: string, payer: string, others: string[], amount: number): Expense {

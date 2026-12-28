@@ -1,10 +1,10 @@
 'use client';
 
-import { House, Plus } from 'lucide-react';
+import { Archive, House, Plus } from 'lucide-react';
 import { memo, type ReactNode } from 'react';
 import { goHome, openGroup, openSheet } from '@/client/navigate';
 import { APP_NAME } from '@/lib/brand';
-import { byLastUsed, myBalance } from '@/lib/overview';
+import { byLastUsed, isArchived, myBalance } from '@/lib/overview';
 import type { Group, User } from '@/lib/types';
 import { AccountMenu } from './AccountMenu';
 import { GroupTile } from './icons';
@@ -14,6 +14,8 @@ type Props = { groups: Group[]; user: User; signedIn: boolean; currentId: string
 
 /** Only on wide screens. Phones have the same things on the home screen. */
 export const Sidebar = memo(function Sidebar({ groups, user, signedIn, currentId }: Props) {
+  const listed = byLastUsed(groups.filter((group) => !isArchived(group, user.id)));
+  const archived = groups.length - listed.length;
   return (
     <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-side px-3 py-5 lg:flex">
       <p className="flex items-center gap-2.5 px-2.5 font-display text-xl font-semibold tracking-[-0.01em]">
@@ -30,7 +32,7 @@ export const Sidebar = memo(function Sidebar({ groups, user, signedIn, currentId
           </IconButton>
         </div>
         <div className="-mx-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-1 pt-1">
-          {byLastUsed(groups).map((group) => {
+          {listed.map((group) => {
             const balance = myBalance(group, user.id);
             return (
               <Item key={group.id} current={group.id === currentId} onClick={() => openGroup(group.id)}>
@@ -48,6 +50,13 @@ export const Sidebar = memo(function Sidebar({ groups, user, signedIn, currentId
               </Item>
             );
           })}
+          {archived > 0 && (
+            <Item current={false} onClick={() => openSheet('archived')}>
+              <Archive className="mx-1 size-5 shrink-0 text-quiet" aria-hidden />
+              <span className="flex-1 text-quiet">Archived</span>
+              <span className="text-[13px] text-quiet">{archived}</span>
+            </Item>
+          )}
         </div>
       </nav>
       <AccountMenu user={user} signedIn={signedIn} showName />

@@ -44,6 +44,26 @@ Splitwise, and everyone agrees with the final numbers.
 - Expenses in another currency are converted at one rate per currency, which can be changed first.
 - Rows that can't be used are listed with the reason. Importing a file twice makes two groups.
 
+### Importing into a group that's already here
+
+- The group's menu has "Import spreadsheet". It takes Splitwise's CSV file, or one downloaded from here.
+- Each person in the file is matched to someone in the group, or added as someone new. Likely matches are
+  filled in: the same name, or a first name that only one person on each side has.
+- Entries with the same day, name and amount as one in the group are left out, so the same file can be imported
+  again after more was added to it. They are listed, and can be ticked if they really are new.
+- Before saving, it shows everyone's balance after the import and before it.
+- "Undo" takes back the entries and the people it added. It is offered for 20 seconds. After that, entries
+  are deleted one at a time.
+
+### Archiving and deleting a group
+
+- **Archiving is for yourself.** The group leaves your list and your choices for new expenses. Nothing changes
+  for the others, and it can be taken back at any time.
+- Archiving never hides money: its balance, spending, recent and repeating expenses stay on your home screen.
+- **Deleting is for everyone,** and only the person who made the group can do it. It first shows who still owes
+  whom, and offers archiving instead. It can't be undone from the app.
+- Anyone else can leave once their balance is zero.
+
 ### Expenses
 
 - **Adding one takes two fields: the amount and what it was for.** You paid, it is today, and it is split
@@ -70,7 +90,7 @@ Splitwise, and everyone agrees with the final numbers.
 - **Other currencies:** an expense can be entered in any of 14 currencies. It is converted to the group's
   currency at the day's rate, which can be changed to the one the bank used. Balances stay in one currency.
 - **Comments and history:** each expense keeps who changed what and when, with comments in between.
-- **Export:** a group can be downloaded as a spreadsheet, with a column for each person.
+- **Export:** a group can be downloaded as a spreadsheet from its menu, with a column for each person.
 
 ### Balances: the final difference
 

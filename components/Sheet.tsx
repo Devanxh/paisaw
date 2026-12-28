@@ -15,7 +15,10 @@ const Frozen = memo(
 
 type Props = { open: boolean; name: string; title: string; children: ReactNode };
 
-/** Slides up from the bottom on phones, where it can be swiped away. A centred dialog elsewhere. */
+/**
+ * Slides up from the bottom on phones, where it can be swiped away. A centred dialog elsewhere. The swipe
+ * takes over a mouse press on anything but a button or field, so a <summary> has to opt out of it.
+ */
 export function Sheet({ open, name, title, children }: Props) {
   const popup = useRef<HTMLDivElement>(null);
   const wide = useMedia('(min-width: 640px)');

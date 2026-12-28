@@ -87,6 +87,7 @@ export async function loadGroups(db: Db, ids: string[], expenseId?: string | nul
       imageUrl,
       upi: member.upi,
       removed: member.removed,
+      archived: member.archived,
     })),
     expenses: (expensesOf.get(group.id) ?? []).map(({ groupId: _groupId, ...expense }) => ({
       ...expense,

@@ -1,0 +1,1 @@
+ALTER TABLE "members" ADD COLUMN "archived" boolean DEFAULT false NOT NULL;

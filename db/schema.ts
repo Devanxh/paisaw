@@ -117,6 +117,7 @@ export const members = pgTable(
     userId: text('user_id').references(() => users.id),
     upi: text('upi'),
     removed: boolean('removed').notNull(),
+    archived: boolean('archived').notNull().default(false),
   },
   (table) => [
     index('members_group').on(table.groupId),

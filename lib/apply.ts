@@ -20,6 +20,8 @@ export function applyOp(group: Group | null, op: Op, user: User, now: string): G
   switch (op.type) {
     case 'group.update':
       return { ...group, name: op.name, icon: op.icon, simplify: op.simplify };
+    case 'group.archive':
+      return changeMember(group, me.id, { archived: op.archived });
     case 'group.delete':
       if (group.ownerId !== user.id) throw new RuleError('Only the person who made the group can delete it.');
       return null;
@@ -43,7 +45,7 @@ export function applyOp(group: Group | null, op: Op, user: User, now: string): G
       if (group.expenses.some((item) => item.repeat && !item.deleted && isOn(item, op.memberId))) {
         throw new RuleError('This person is on a repeating expense. Change or stop that first.');
       }
-      return changeMember(group, op.memberId, { removed: true });
+      return changeMember(group, op.memberId, { removed: true, archived: false });
     case 'expense.save':
       return putExpense(group, saveExpense(group, op, me, now));
     case 'expense.delete':
@@ -112,6 +114,7 @@ function createGroup(op: OpOf<'group.create'>, user: User): Group {
         imageUrl: user.imageUrl,
         upi: null,
         removed: false,
+        archived: false,
       },
     ],
     expenses: [],
@@ -133,6 +136,7 @@ function addMember(group: Group, op: OpOf<'member.add'>): Group {
     imageUrl: null,
     upi: null,
     removed: false,
+    archived: false,
   };
   return { ...group, members: [...group.members, member] };
 }

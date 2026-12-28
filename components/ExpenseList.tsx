@@ -2,13 +2,14 @@
 
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { openSheet } from '@/client/navigate';
 import { useStore } from '@/client/store';
 import { CATEGORIES, categoryLabel } from '@/lib/categories';
 import { dayLabel } from '@/lib/dates';
 import { payerText } from '@/lib/people';
 import type { Expense, Group } from '@/lib/types';
 import { ExpenseRow } from './ExpenseRow';
-import { Card, Empty, fieldClass, Money, Rows, selectClass } from './ui';
+import { Button, Card, Empty, fieldClass, Money, Rows, selectClass } from './ui';
 
 const SEARCH_FROM = 6;
 
@@ -57,7 +58,11 @@ export function ExpenseList({ group, userId }: { group: Group; userId: string })
   if (all.length === 0) {
     return (
       <Card>
-        <Empty title="No expenses yet" text="Add the first one and everyone’s balance appears here." />
+        <Empty
+          title="No expenses yet"
+          text="Add the first one and everyone’s balance appears here."
+          action={<Button onClick={() => openSheet('import-into')}>Import spreadsheet</Button>}
+        />
       </Card>
     );
   }
