@@ -11,11 +11,12 @@ Split trip and household expenses with friends. It installs from the browser and
 Without `DATABASE_URL`, data is kept in `.data/` on your computer. Offline mode is off in development, so
 try it with `npm run build && npm start`, which needs a database.
 
-| Command               | What it does                                        |
-| --------------------- | --------------------------------------------------- |
-| `npm run check`       | Types, lint, formatting, tests and a build          |
-| `npm run db:generate` | Writes a migration after a change to `db/schema.ts` |
-| `npm run db:migrate`  | Brings the database in `DATABASE_URL` up to date    |
+| Command                | What it does                                         |
+| ---------------------- | ---------------------------------------------------- |
+| `npm run check`        | Types, lint, formatting, tests and a build           |
+| `npm run test:browser` | Tries the built app in Chrome, after `npm run build` |
+| `npm run db:generate`  | Writes a migration after a change to `db/schema.ts`  |
+| `npm run db:migrate`   | Brings the database in `DATABASE_URL` up to date     |
 
 ## Put it online
 

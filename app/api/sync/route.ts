@@ -3,7 +3,8 @@ import type { Notice } from '@/lib/notices';
 import { syncRequestSchema } from '@/lib/ops';
 import { RuleError } from '@/lib/split';
 import { sendNotices } from '@/server/push';
-import { respond, SignInError } from '@/server/respond';
+import { respond } from '@/server/respond';
+import { checkSameUser } from '@/server/same-user';
 import { sync } from '@/server/sync';
 
 /** In seconds. A long import on a slow database still gets to finish. */
@@ -13,7 +14,7 @@ export function POST(request: Request) {
   return respond(async (db, user) => {
     const body = syncRequestSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) throw new RuleError('This request could not be read.');
-    if (body.data.userId !== user.id) throw new SignInError('Someone else is signed in now.');
+    checkSameUser(user, body.data.userId);
     // Sent once the reply has gone out, so nobody waits for it. Also when the sync fails halfway.
     const notices: Notice[] = [];
     after(() => sendNotices(db, notices));

@@ -17,6 +17,7 @@
     "link-login": "node --env-file-if-exists=.env.local scripts/link-login.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"lib/*.test.ts\" \"server/*.test.ts\"",
+    "test:browser": "node --test \"browser/*.test.ts\"",
     "lint": "oxlint --deny-warnings",
     "format": "prettier --write .",
     "check": "npm run typecheck && npm run lint && prettier --check . && npm test && npm run build"
@@ -35,6 +36,7 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
     "sonner": "^2.0.8",
     "tesseract.js": "^7.0.0",
     "uqr": "^0.1.3",
@@ -52,6 +54,7 @@
     "@types/web-push": "^3.6.4",
     "drizzle-kit": "^0.31.11",
     "oxlint": "^1.99.0",
+    "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2"

@@ -54,6 +54,10 @@ export function openExpense(groupId: string, expenseId: string): void {
   openSheet(`expense.${expenseId}`);
 }
 
+/** For work that finishes later, when another sheet may have been opened since. */
+export const isSheetOpen = (sheet: string): boolean =>
+  new URLSearchParams(window.location.search).get('sheet') === sheet;
+
 export function closeSheet(): void {
   if (!new URLSearchParams(window.location.search).has('sheet')) return;
   if (sheetsOpened > 0) {

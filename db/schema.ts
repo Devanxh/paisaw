@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
@@ -18,6 +19,8 @@ import type { Change, ExpenseEvent, Item, Repeat, Spent, SplitMethod } from '../
 
 const money = (name: string) => bigint(name, { mode: 'number' });
 const time = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
+
+const bytes = customType<{ data: Uint8Array }>({ dataType: () => 'bytea' });
 
 /** Better Auth reads and writes these four itself, and expects these columns. */
 const moment = (name: string) => timestamp(name, { withTimezone: true });
@@ -208,6 +211,16 @@ export const pushSubscriptions = pgTable(
   },
   (table) => [index('push_subscriptions_user').on(table.userId)],
 );
+
+/** The picture someone chose instead of the one from Google. `users.image_url` points to it. */
+export const pictures = pgTable('pictures', {
+  userId: userId().primaryKey(),
+  /** New for every picture, so that browsers can keep each one for good. */
+  id: uuid('id').notNull().unique(),
+  jpeg: bytes('jpeg').notNull(),
+  /** The one from Google, for going back to it. */
+  originalUrl: text('original_url'),
+});
 
 /** Changes already saved. A browser that never got the reply sends them again, and they are skipped. */
 export const appliedOps = pgTable('applied_ops', {

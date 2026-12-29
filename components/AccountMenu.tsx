@@ -1,7 +1,7 @@
 'use client';
 
 import { Popover } from '@base-ui/react/popover';
-import { IndianRupee, LogOut } from 'lucide-react';
+import { Camera, IndianRupee, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { signOut } from '@/client/login';
@@ -54,10 +54,16 @@ export function AccountMenu({ user, signedIn, showName = false }: Props) {
               </p>
             )}
             {!signedIn && <p className="px-2 pt-1 text-sm text-quiet">Signing out needs internet.</p>}
+            <Popover.Close
+              onClick={() => openSheet('picture')}
+              className={`${buttonClass('quiet', 'medium')} mt-2 w-full justify-start!`}
+            >
+              <Camera className="size-4" aria-hidden /> Your picture
+            </Popover.Close>
             {groups && groups.length > 0 && (
               <Popover.Close
                 onClick={() => openSheet('upi')}
-                className={`${buttonClass('quiet', 'medium')} mt-2 w-full justify-start!`}
+                className={`${buttonClass('quiet', 'medium')} w-full justify-start!`}
               >
                 <IndianRupee className="size-4" aria-hidden /> Your UPI ID
               </Popover.Close>

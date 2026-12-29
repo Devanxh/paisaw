@@ -15,6 +15,7 @@ import { GroupSettings } from './GroupSettings';
 import { ImportGroup } from './import/ImportGroup';
 import { ImportInto } from './import/ImportInto';
 import { NewGroup } from './NewGroup';
+import { PictureForm } from './PictureForm';
 import { Refused } from './Refused';
 import { DeleteGroup, LeaveGroup } from './RemoveGroup';
 import { SettleForm } from './SettleForm';
@@ -53,6 +54,7 @@ function useContent(sheet: string, { groups, group, user }: Omit<Props, 'sheet'>
   if (name === 'upi') {
     return { title: 'Your UPI ID', body: <UpiForm groups={groups} userId={user.id} /> };
   }
+  if (name === 'picture') return { title: 'Your picture', body: <PictureForm user={user} /> };
   if (name === 'refused') {
     return { title: 'Changes that couldn’t be saved', body: <Refused groups={groups} /> };
   }
