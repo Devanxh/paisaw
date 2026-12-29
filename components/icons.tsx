@@ -116,7 +116,7 @@ type AvatarProps = { member: Pick<Member, 'name' | 'imageUrl'>; className?: stri
 export function Avatar({ member, className = 'size-9 text-sm' }: AvatarProps) {
   if (member.imageUrl) {
     return (
-      // Small pictures from Google, which gain nothing from Next's image service. Google
+      // Small pictures, from Google or cropped by client/picture.ts, which gain nothing from Next's image service. Google
       // refuses some of them when it is told which site is asking.
       // eslint-disable-next-line @next/next/no-img-element
       <img

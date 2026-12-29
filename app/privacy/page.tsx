@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Privacy' };
 const PARTS = [
   {
     title: 'What is kept',
-    text: 'Your name, email address and picture from Google, your UPI ID if you add one, and the groups, people, expenses and comments you enter. They are in the app’s database so that your group can see them. Your email address is only used to sign you in, and your group doesn’t see it.',
+    text: 'Your name, email address and picture from Google, another picture if you choose one, your UPI ID if you add one, and the groups, people, expenses and comments you enter. They are in the app’s database so that your group can see them. Your email address is only used to sign you in, and your group doesn’t see it.',
   },
   {
     title: 'Who can see it',

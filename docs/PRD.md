@@ -136,6 +136,12 @@ Splitwise, and everyone agrees with the final numbers.
   QR code to scan.
 - The app can't see whether the payment went through, so you record it afterwards.
 
+### Your picture
+
+- It comes from Google at first. Anyone can choose their own instead from the account menu, and go back.
+- The browser crops the middle of the photo to a small square and sends only that. It needs internet.
+- It is kept in the database, at about 20 KB a person, so there is no file storage to set up.
+
 ### Look
 
 - Bricolage Grotesque for headings and large figures, DM Sans for everything else.
@@ -222,7 +228,7 @@ the server runs the request once more. Changes already saved are skipped, so not
 `users` · `groups` (currency, simplify, invite code, version) · `members` (name, linked user if joined) ·
 `expenses` (amount, category, date, split method, revision, deleted time; a payment is an expense of kind
 "payment") · `expense_shares` (per person: paid, owed, what was typed) ·
-`expense_events` (comments and edits) · `applied_ops` · `sessions`, `accounts` and
+`expense_events` (comments and edits) · `applied_ops` · `pictures` · `sessions`, `accounts` and
 `verifications` for the login
 
 ### Access

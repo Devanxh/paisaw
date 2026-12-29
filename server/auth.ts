@@ -46,7 +46,8 @@ export function createAuth(db: Db) {
       },
       account: { create: { before: withoutTokens }, update: { before: withoutTokens } },
     },
-    // Friends see each other's name and picture, so both come from Google and nowhere else.
+    // Friends see each other's name and picture. The name comes from Google and nowhere else, and a picture
+    // of your own has to go through server/pictures.ts.
     disabledPaths: ['/update-user'],
     // Friends often sign in together, from one Wi-Fi. The default allows 3 in 10 seconds.
     rateLimit: { customRules: { '/sign-in/social': { window: 10, max: 20 } } },
