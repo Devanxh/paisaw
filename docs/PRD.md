@@ -141,6 +141,8 @@ Splitwise, and everyone agrees with the final numbers.
 - It comes from Google at first. Anyone can choose their own instead from the account menu, and go back.
 - The browser crops the middle of the photo to a small square and sends only that. It needs internet.
 - It is kept in the database, at about 20 KB a person, so there is no file storage to set up.
+- Only that person and those in a group that shows it can open it. Leaving the last such group ends that, apart
+  from copies a browser already has.
 
 ### Look
 

@@ -1,10 +1,10 @@
 'use client';
 
-import { type ChangeEvent, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { explain } from '@/client/api';
-import { closeSheet } from '@/client/navigate';
-import { cropPicture, removePicture, savePicture } from '@/client/picture';
+import { closeSheet, isSheetOpen } from '@/client/navigate';
+import { removePicture, savePicture, UnreadablePhoto } from '@/client/picture';
 import { isOwnPicture } from '@/lib/picture';
 import type { User } from '@/lib/types';
 import { Avatar } from './icons';
@@ -16,33 +16,45 @@ export function PictureForm({ user }: { user: User }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const busy = useRef(false);
+  const mounted = useRef(false);
+  /** It may have been closed by the time a picture is saved, and an expense started in its place. */
+  const isOpen = () => mounted.current && isSheetOpen('picture');
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const run = async (save: () => Promise<void>, done: string) => {
+    if (busy.current) return;
+    busy.current = true;
     setSaving(true);
     setError(null);
     try {
       await save();
-      closeSheet();
+      if (isOpen()) closeSheet();
       toast.success(done);
     } catch (problem) {
-      setError(explain(problem));
+      if (problem instanceof UnreadablePhoto) console.error(problem);
+      const message =
+        problem instanceof UnreadablePhoto
+          ? 'That photo couldn’t be read. Try another one.'
+          : explain(problem);
+      if (isOpen()) setError(message);
+      else toast.error(`Your picture wasn’t changed. ${message}`);
     } finally {
+      busy.current = false;
       setSaving(false);
     }
   };
 
-  const choose = async (event: ChangeEvent<HTMLInputElement>) => {
+  const choose = (event: ChangeEvent<HTMLInputElement>) => {
     const photo = event.target.files?.[0];
     event.target.value = '';
-    if (!photo) return;
-    let jpeg: string;
-    try {
-      jpeg = await cropPicture(photo);
-    } catch (problem) {
-      console.error(problem);
-      setError('That photo couldn’t be read. Try another one.');
-      return;
-    }
-    await run(() => savePicture(jpeg), 'Picture saved');
+    if (photo) void run(() => savePicture(user.id, photo), 'Picture saved');
   };
 
   return (
@@ -60,7 +72,8 @@ export function PictureForm({ user }: { user: User }) {
         aria-label="Photo of you"
         tabIndex={-1}
         className="sr-only"
-        onChange={(event) => void choose(event)}
+        disabled={saving}
+        onChange={choose}
       />
       <FormActions error={error}>
         {isOwnPicture(user.imageUrl) && (
@@ -68,7 +81,7 @@ export function PictureForm({ user }: { user: User }) {
             look="danger"
             size="large"
             disabled={saving}
-            onClick={() => void run(removePicture, 'Picture removed')}
+            onClick={() => void run(() => removePicture(user.id), 'Picture removed')}
           >
             Remove
           </Button>

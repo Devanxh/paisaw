@@ -3,7 +3,7 @@ import { after, beforeEach, mock, test } from 'node:test';
 import { eq, sql } from 'drizzle-orm';
 import { openLocalDb } from '../db/local.ts';
 import { accounts, users } from '../db/schema.ts';
-import { createAuth } from './auth.ts';
+import { createAuth, refreshLogin } from './auth.ts';
 
 process.env.GOOGLE_CLIENT_ID = 'test-id';
 process.env.GOOGLE_CLIENT_SECRET = 'test-secret';
@@ -92,6 +92,22 @@ test('a first login makes a person, and Google’s tokens are not kept', async (
   assert.equal((await whoIs(again.cookie))?.id, user?.id, 'a second login is the same person');
   const [after2] = await db.select().from(accounts);
   assert.equal(after2?.accessToken, null);
+});
+
+test('refreshing the login takes the newest picture and doesn’t put an old one back', async () => {
+  const { cookie } = await signIn(asha);
+  // Another device has changed it since.
+  await db.update(users).set({ imageUrl: '/api/picture/new' });
+  assert.equal((await whoIs(cookie))?.image, 'https://p/a', 'the cookie has a copy');
+
+  const { headers } = await refreshLogin(auth, new Headers({ Cookie: cookie }));
+  const token = cookie.split('; ').filter((part) => !part.includes('session_data'));
+  const fresh = [...token, cookiesOf(new Response(null, { headers }))].join('; ');
+  assert.match(fresh, /session_data/);
+  await db.update(users).set({ imageUrl: '/api/picture/newer' });
+  assert.equal((await whoIs(fresh))?.image, '/api/picture/new', 'the new copy is in the cookie');
+  const [user] = await db.select().from(users);
+  assert.equal(user?.imageUrl, '/api/picture/newer', 'the database is left alone');
 });
 
 test('someone from the old login keeps their ID once their email is linked', async () => {

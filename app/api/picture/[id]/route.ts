@@ -2,10 +2,11 @@ import { getDb } from '@/db/client';
 import { readPicture } from '@/server/pictures';
 import { getUser } from '@/server/user';
 
-/** A picture someone chose. Its address can't be guessed, and is only given to people in their groups. */
+/** A picture someone chose, for them and the people in their groups. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await getUser())) return new Response(null, { status: 401 });
-  const jpeg = await readPicture(await getDb(), (await params).id);
+  const user = await getUser();
+  if (!user) return new Response(null, { status: 401 });
+  const jpeg = await readPicture(await getDb(), user.id, (await params).id);
   if (!jpeg) return new Response(null, { status: 404 });
   return new Response(jpeg, {
     headers: {

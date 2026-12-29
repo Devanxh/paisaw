@@ -1,21 +1,52 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import type { Db } from '../db/client.ts';
 import { groups, members, pictures, users } from '../db/schema.ts';
-import { pictureUrl } from '../lib/picture.ts';
+import { PICTURE_SIZE, pictureUrl } from '../lib/picture.ts';
+import { RuleError } from '../lib/split.ts';
+import type { User } from '../lib/types.ts';
+import { checkSameUser } from './same-user.ts';
 
 /** The browser sends about 20 KB. This leaves room for a busy photo, and none for anything else. */
 const MAX_BYTES = 100_000;
 
-const isJpeg = (data: Uint8Array) => data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
+/** Reads every pixel, because a file can start like a JPEG and be cut short or be something else. */
+async function isPicture(data: Buffer): Promise<boolean> {
+  const { default: sharp } = await import('sharp');
+  try {
+    const image = sharp(data, { failOn: 'warning', limitInputPixels: PICTURE_SIZE ** 2 });
+    const { format, width, height } = await image.metadata();
+    if (format !== 'jpeg' || width !== PICTURE_SIZE || height !== PICTURE_SIZE) return false;
+    await image.raw().toBuffer();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
-export const pictureSchema = z.object({
-  jpeg: z
-    .base64()
-    .max(Math.ceil(MAX_BYTES / 3) * 4)
-    .transform((text) => Buffer.from(text, 'base64'))
-    .refine(isJpeg),
+const removalSchema = z.object({ userId: z.string() });
+const pictureSchema = removalSchema.extend({
+  jpeg: z.base64().max(Math.ceil(MAX_BYTES / 3) * 4),
 });
+
+/** Checks what the browser sent, then saves it. */
+export async function changePicture(db: Db, user: User, body: unknown): Promise<string> {
+  const { data } = pictureSchema.safeParse(body);
+  if (data) checkSameUser(user, data.userId);
+  const jpeg = Buffer.from(data?.jpeg ?? '', 'base64');
+  if (jpeg.length > MAX_BYTES || !(await isPicture(jpeg))) {
+    throw new RuleError('This picture can’t be used. Try another one.');
+  }
+  return savePicture(db, user.id, jpeg);
+}
+
+export async function undoPicture(db: Db, user: User, body: unknown): Promise<string | null> {
+  const { data } = removalSchema.safeParse(body);
+  if (!data) throw new RuleError('This request could not be read.');
+  checkSameUser(user, data.userId);
+  return removePicture(db, user.id);
+}
 
 /** Every group they are or were in shows it, so browsers have to fetch those again. */
 async function showPicture(tx: Db, userId: string, imageUrl: string | null): Promise<void> {
@@ -76,8 +107,26 @@ export function removePicture(db: Db, userId: string): Promise<string | null> {
   });
 }
 
-export async function readPicture(db: Db, id: string): Promise<Uint8Array<ArrayBuffer> | null> {
+/**
+ * For the person themselves, and for whoever is in a group that shows it. That includes groups the person
+ * has left, where they are still on old expenses.
+ */
+export async function readPicture(
+  db: Db,
+  viewerId: string,
+  id: string,
+): Promise<Uint8Array<ArrayBuffer> | null> {
   if (!z.uuid().safeParse(id).success) return null;
-  const [row] = await db.select({ jpeg: pictures.jpeg }).from(pictures).where(eq(pictures.id, id));
+  const viewer = alias(members, 'viewer');
+  const shared = db
+    .select({ id: members.id })
+    .from(members)
+    .innerJoin(groups, and(eq(groups.id, members.groupId), isNull(groups.deletedAt)))
+    .innerJoin(viewer, eq(viewer.groupId, members.groupId))
+    .where(and(eq(members.userId, pictures.userId), eq(viewer.userId, viewerId), eq(viewer.removed, false)));
+  const [row] = await db
+    .select({ jpeg: pictures.jpeg })
+    .from(pictures)
+    .where(and(eq(pictures.id, id), or(eq(pictures.userId, viewerId), exists(shared))));
   return row ? new Uint8Array(row.jpeg) : null;
 }

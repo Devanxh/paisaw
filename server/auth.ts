@@ -57,6 +57,13 @@ export function createAuth(db: Db) {
   });
 }
 
+/**
+ * The login cookie holds a copy of the person for a few minutes. This makes a new copy from the database,
+ * and never writes to it: another device may have changed something since.
+ */
+export const refreshLogin = (auth: ReturnType<typeof createAuth>, headers: Headers) =>
+  auth.api.getSession({ headers, query: { disableCookieCache: true }, returnHeaders: true });
+
 let auth: Promise<ReturnType<typeof createAuth>> | undefined;
 
 export function getAuth() {

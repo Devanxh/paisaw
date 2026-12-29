@@ -1,11 +1,11 @@
+import { PICTURE_SIZE as SIZE } from '@/lib/picture';
 import { callApi } from './api';
 import { sync } from './store';
 
-/** In pixels. Sharp at the largest size the app shows, and only about 20 KB. */
-const SIZE = 256;
+export class UnreadablePhoto extends Error {}
 
 /** The middle of the photo as a small square JPEG. Drawing it again also drops where it was taken. */
-export async function cropPicture(photo: File): Promise<string> {
+async function cropPicture(photo: File): Promise<string> {
   const image = await createImageBitmap(photo, { imageOrientation: 'from-image' });
   const side = Math.min(image.width, image.height);
   const canvas = document.createElement('canvas');
@@ -22,14 +22,31 @@ export async function cropPicture(photo: File): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.85).replace(/^.*,/, '');
 }
 
-/** Unlike changes to a group, this needs internet. The sync brings the new picture into every group. */
-export async function savePicture(jpeg: string): Promise<void> {
-  await callApi('/api/picture', { jpeg }, 'PUT');
-  await sync();
+let last: Promise<unknown> = Promise.resolve();
+
+/** One at a time, even if the form was closed and opened again, so that the newest choice is what stays. */
+function inOrder(task: () => Promise<void>): Promise<void> {
+  const run = last.then(task);
+  last = run.catch(() => {});
+  return run;
 }
 
+/**
+ * Unlike changes to a group, this needs internet. The sync brings the new picture into every group. The
+ * server refuses it if `userId`, the person on the screen, is no longer the one signed in.
+ */
+export const savePicture = (userId: string, photo: File): Promise<void> =>
+  inOrder(async () => {
+    const jpeg = await cropPicture(photo).catch((cause: unknown) => {
+      throw new UnreadablePhoto('This photo could not be read.', { cause });
+    });
+    await callApi('/api/picture', { userId, jpeg }, 'PUT');
+    await sync();
+  });
+
 /** Goes back to the picture from Google. */
-export async function removePicture(): Promise<void> {
-  await callApi('/api/picture', {}, 'DELETE');
-  await sync();
-}
+export const removePicture = (userId: string): Promise<void> =>
+  inOrder(async () => {
+    await callApi('/api/picture', { userId }, 'DELETE');
+    await sync();
+  });
