@@ -4,6 +4,8 @@ import type { Op, OpOf } from './ops.ts';
 import { buildShares, itemEntries, RuleError } from './split.ts';
 import type { Expense, ExpenseEvent, Group, Member, User } from './types.ts';
 
+const DAY = 86_400_000;
+
 /**
  * The rules for every change. The browser uses this to show a change at once, and the server uses it
  * to decide whether to save the change. Throws RuleError if the change isn't allowed.
@@ -30,6 +32,7 @@ export function applyOp(group: Group | null, op: Op, user: User, now: string): G
     case 'member.add':
       return addMember(group, op);
     case 'member.rename':
+      checkNameIsFree(group, op.name, op.memberId);
       return changeMember(group, op.memberId, { name: op.name });
     case 'member.setUpi': {
       const member = group.members.find((item) => item.id === op.memberId);
@@ -39,6 +42,10 @@ export function applyOp(group: Group | null, op: Op, user: User, now: string): G
       return changeMember(group, op.memberId, { upi: op.upi });
     }
     case 'member.remove':
+      // No one else could delete the group.
+      if (group.members.some(({ id, userId }) => id === op.memberId && userId === group.ownerId)) {
+        throw new RuleError('The person who made the group can’t be removed from it.');
+      }
       if ((netBalances(group).get(op.memberId) ?? 0) !== 0) {
         throw new RuleError('Settle this person’s balance before removing them.');
       }
@@ -56,8 +63,9 @@ export function applyOp(group: Group | null, op: Op, user: User, now: string): G
       return putExpense(group, {
         ...expense,
         deleted,
-        // Bringing back a series after a while would add every date it missed.
-        repeat: deleted || expense.updatedAt.slice(0, 10) === now.slice(0, 10) ? expense.repeat : null,
+        // Bringing back a series after a while would add every date it missed. A day is counted in hours,
+        // because the date changes at 5:30 in the morning in India.
+        repeat: deleted || Date.parse(now) - Date.parse(expense.updatedAt) < DAY ? expense.repeat : null,
         rev: expense.rev + 1,
         updatedBy: me.id,
         updatedAt: now,
@@ -121,14 +129,19 @@ function createGroup(op: OpOf<'group.create'>, user: User): Group {
   };
 }
 
+/** `memberId` is the person getting the name, who can keep the one they have. */
+function checkNameIsFree(group: Group, name: string, memberId?: string): void {
+  const taken = group.members.some(
+    (member) => !member.removed && member.id !== memberId && member.name.toLowerCase() === name.toLowerCase(),
+  );
+  if (taken) throw new RuleError(`There is already a ${name} in this group.`);
+}
+
 function addMember(group: Group, op: OpOf<'member.add'>): Group {
   const existing = op.userId ? group.members.find((member) => member.userId === op.userId) : undefined;
   if (existing?.removed) return changeMember(group, existing.id, { removed: false });
   if (existing) throw new RuleError(`${existing.name} is already in this group.`);
-  const sameName = group.members.some(
-    (member) => !member.removed && member.name.toLowerCase() === op.name.toLowerCase(),
-  );
-  if (sameName) throw new RuleError(`There is already a ${op.name} in this group.`);
+  checkNameIsFree(group, op.name);
   const member: Member = {
     id: op.memberId,
     name: op.name,

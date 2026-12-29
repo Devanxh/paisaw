@@ -62,6 +62,7 @@ async function api(route: Route) {
     version += 1;
     return route.fulfill({ json: {} });
   }
+  if (/^\/api\/picture\/\d+$/.test(pathname)) return route.fulfill({ path: 'public/icon-192.png' });
   return route.fulfill({ status: 404, body: '' });
 }
 
@@ -120,7 +121,7 @@ const reached = async (count: number) => {
   }
 };
 test('a second choice and Remove have to wait, from the moment a photo is picked', async () => {
-  imageUrl = '/api/picture/before';
+  imageUrl = '/api/picture/0';
   version += 1;
   await page.reload();
   await open();
@@ -188,4 +189,13 @@ test('closing the form and choosing again keeps the newest choice', async () => 
   release();
   await reached(2);
   await page.locator('button[aria-label=Account] img[src="/api/picture/2"]').first().waitFor();
+});
+
+test('a picture that can’t be loaded gives way to the initial', async () => {
+  imageUrl = '/api/picture/gone';
+  version += 1;
+  await page.reload();
+  const account = page.getByRole('button', { name: 'Account' }).first();
+  await account.getByText('A', { exact: true }).waitFor();
+  assert.equal(await account.locator('img').count(), 0);
 });

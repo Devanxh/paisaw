@@ -88,7 +88,7 @@ function Person({ group, member, isMe }: { group: Group; member: Member; isMe: b
           <IconButton label={`Rename ${member.name}`} onClick={() => setNewName(member.name)}>
             <Pencil className="size-4" />
           </IconButton>
-          {!isMe && (
+          {!isMe && member.userId !== group.ownerId && (
             <IconButton
               label={`Remove ${member.name}`}
               onClick={() => void save({ type: 'member.remove', ...target })}

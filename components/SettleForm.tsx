@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { closeSheet } from '@/client/navigate';
 import { transfers } from '@/lib/balances';
 import { today } from '@/lib/dates';
+import { paymentOp } from '@/lib/draft';
 import { currencyDigits, parseDecimal, toDecimal } from '@/lib/money';
 import { findMe, nameOf } from '@/lib/people';
 import type { Expense, Group, Member } from '@/lib/types';
@@ -31,7 +32,9 @@ function suggest(group: Group, userId: string, from?: string, to?: string) {
 export function SettleForm({ groups, group, userId, from, to, payment }: Props) {
   const digits = currencyDigits(group.currency);
   const [expenseId] = useState(() => payment?.id ?? crypto.randomUUID());
-  const [baseRev] = useState(payment?.rev ?? 0);
+  // As it was when this opened. If a friend changes it meanwhile, saving is refused.
+  const [before] = useState(payment);
+  const baseRev = before?.rev ?? 0;
   const [start] = useState(() =>
     payment
       ? {
@@ -67,24 +70,9 @@ export function SettleForm({ groups, group, userId, from, to, payment }: Props) 
     const amount = parseDecimal(amountText, digits) ?? 0;
     if (amount <= 0) return setError('Enter the amount.');
     if (payer === receiver) return setError('Choose two different people.');
-    const done = await save({
-      type: 'expense.save',
-      groupId: group.id,
-      expenseId,
-      baseRev,
-      kind: 'payment',
-      description: 'Payment',
-      amount,
-      category: 'other',
-      date,
-      note: '',
-      method: 'exact',
-      repeat: null,
-      items: null,
-      spent: null,
-      payers: [{ memberId: payer, value: amount }],
-      entries: [{ memberId: receiver, value: amount }],
-    });
+    const done = await save(
+      paymentOp({ groupId: group.id, expenseId, from: payer, to: receiver, amount, date }, before),
+    );
     if (!done) return undefined;
     closeSheet();
     if (!payment) toast.success('Payment recorded');

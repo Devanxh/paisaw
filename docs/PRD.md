@@ -31,7 +31,9 @@ Splitwise, and everyone agrees with the final numbers.
 - Share an invite link. A friend signs in with Google, picks their name from the list, and from then on
   sees the group with its full history. Someone not on the list can join as a new person.
 - People you already share a group with can be added directly, without a new link.
-- Remove a person only when their balance is zero. Their past expenses stay.
+- Remove a person only when their balance is zero. Their past expenses stay. The person who made the group
+  can't be removed, because no one else can delete it.
+- Two people in a group can't be given the same name.
 
 ### Moving from Splitwise
 

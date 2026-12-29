@@ -1,5 +1,5 @@
 import { today } from './dates.ts';
-import type { OpOf } from './ops.ts';
+import type { OpInput, OpOf } from './ops.ts';
 import type { Entry } from './split.ts';
 import type { Expense, Item, Repeat, Spent, SplitMethod } from './types.ts';
 
@@ -61,5 +61,32 @@ export function draftFromRefused(op: OpOf<'expense.save'>, current: Expense | un
     repeat: op.repeat ?? null,
     expenseId: usable ? op.expenseId : crypto.randomUUID(),
     baseRev: usable ? current.rev : 0,
+  };
+}
+
+type Payment = { groupId: string; expenseId: string; from: string; to: string; amount: number; date: string };
+
+/**
+ * A payment as the settle form saves it. The form shows only part of it, so an edit keeps the rest: an
+ * imported one has a name, a note, and perhaps another currency.
+ */
+export function paymentOp({ from, to, amount, ...target }: Payment, before?: Expense): OpInput {
+  const equal = before?.method === 'equal';
+  return {
+    type: 'expense.save',
+    ...target,
+    baseRev: before?.rev ?? 0,
+    kind: 'payment',
+    description: before?.description ?? 'Payment',
+    amount,
+    category: (before?.category ?? 'other') as OpOf<'expense.save'>['category'],
+    note: before?.note ?? '',
+    method: equal ? 'equal' : 'exact',
+    repeat: null,
+    items: null,
+    // What was paid in the other currency no longer fits a new amount.
+    spent: (before?.amount === amount ? before.spent : null) as OpOf<'expense.save'>['spent'],
+    payers: [{ memberId: from, value: amount }],
+    entries: [{ memberId: to, value: equal ? 1 : amount }],
   };
 }
